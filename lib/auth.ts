@@ -1,5 +1,5 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import NextAuth from "next-auth";
+import NextAuth, { type DefaultSession } from "next-auth";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
@@ -26,9 +26,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/signin" },
   trustHost: true, // behind our own Caddy proxy
   callbacks: {
-    session: ({ session, user }) => ({ ...session, user: { ...session.user, id: user.id } }),
+    session: ({ session, user }) => ({ ...session, user: { ...session.user, id: user.id, isAdmin: isAdminEmail(user.email) } }),
   },
 });
+
+declare module "next-auth" {
+  interface Session {
+    user: { id: string; isAdmin: boolean } & DefaultSession["user"];
+  }
+}
+
+// Admins are listed in the server's ADMIN_EMAILS (comma-separated), never stored in the database,
+// so nothing a user can do in the app makes them an admin.
+export function isAdminEmail(email: string | null | undefined) {
+  const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return !!email && admins.includes(email.toLowerCase());
+}
+
+// For admin API routes: the session, or null for anyone who isn't an admin.
+export async function adminSession() {
+  const session = await auth();
+  return session?.user?.isAdmin ? session : null;
+}
+
+// Non-admins get the same answer as for a page that doesn't exist.
+export const notFound = () => Response.json({ error: "Not found" }, { status: 404 });
 
 // For API routes: the signed-in user's id, or null.
 export async function currentUserId(): Promise<string | null> {

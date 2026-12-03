@@ -495,6 +495,11 @@ export function AccountMenu() {
           <Link role="menuitem" href="/settings" className={item}>
             Settings
           </Link>
+          {u.isAdmin && (
+            <Link role="menuitem" href="/admin" className={`${item} text-teal`}>
+              Admin
+            </Link>
+          )}
           <div className="my-1 h-px bg-white/5" />
           <button role="menuitem" onClick={() => signOut({ callbackUrl: "/" })} className={item}>
             Sign out

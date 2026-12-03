@@ -10,7 +10,7 @@ import {
   View,
 } from "@react-pdf/renderer";
 import { normalize, type Report } from "@/lib/report";
-import { currentUserId } from "@/lib/auth";
+import { auth } from "@/lib/auth";
 import { canView, getReport, reportUnlocked } from "@/lib/store";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
@@ -257,11 +257,13 @@ export async function GET(
   _req: Request,
   { params }: RouteContext<"/api/report/[id]/pdf">,
 ) {
-  const userId = await currentUserId();
+  const session = await auth();
+  const userId = session?.user?.id ?? null;
+  const admin = !!session?.user?.isAdmin;
   const rec = await getReport((await params).id);
-  if (!rec || !canView(rec, userId))
+  if (!rec || !(admin || canView(rec, userId)))
     return Response.json({ error: "Report not found" }, { status: 404 });
-  if (!(await reportUnlocked(rec, userId)))
+  if (!admin && !(await reportUnlocked(rec, userId)))
     return Response.json(
       { error: "Unlock the report to download it" },
       { status: 402 },
