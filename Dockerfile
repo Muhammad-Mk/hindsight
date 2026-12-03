@@ -1,9 +1,12 @@
-# Production image: docker build -t hindsight . && docker run --env-file .env.local -p 3000:3000 -v hindsight-data:/app/data hindsight
+# Production image (see compose.prod.yaml). Runs as the unprivileged "node" user.
 FROM node:24-alpine
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
+RUN chown node:node /app
+USER node
+COPY --chown=node:node package*.json ./
+RUN npm ci --include=dev
+COPY --chown=node:node . .
 RUN npm run build
 EXPOSE 3000
-CMD ["npm", "start"]
+CMD ["sh", "-c", "node scripts/migrate.mjs && npm start"]

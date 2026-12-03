@@ -1,17 +1,25 @@
+import { z } from "zod";
+import { currentUserId, unauthorized } from "@/lib/auth";
 import { buildReport, type Progress } from "@/lib/report";
-import { save } from "@/lib/store";
+import { createReport } from "@/lib/store";
+
+const Body = z.object({
+  idea: z.string().trim().min(3).max(200),
+  region: z.string().trim().max(60).optional(),
+});
 
 // Streams newline-delimited JSON progress events, ending with "done" (report id) or "error".
 export async function POST(req: Request) {
-  const { idea, region } = await req.json().catch(() => ({}));
-  if (typeof idea !== "string" || idea.trim().length < 3 || idea.length > 200)
-    return Response.json({ error: "Describe the idea in 3-200 characters." }, { status: 400 });
+  const userId = await currentUserId();
+  if (!userId) return unauthorized();
+  const body = Body.safeParse(await req.json().catch(() => null));
+  if (!body.success) return Response.json({ error: "Describe the idea in 3-200 characters." }, { status: 400 });
 
   const missing = ["KEENABLE_API_KEY", "ANTHROPIC_API_KEY"].filter((k) => !process.env[k]);
   if (missing.length) return Response.json({ error: `Server setup: ${missing.join(" and ")} not set` }, { status: 500 });
 
-  const text = idea.trim();
-  const market = typeof region === "string" && region.trim() ? region.trim().slice(0, 60) : "Worldwide";
+  const { idea } = body.data;
+  const region = body.data.region || "Worldwide";
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -22,10 +30,8 @@ export async function POST(req: Request) {
         } catch {}
       };
       try {
-        const id = crypto.randomUUID();
-        const { report, snapshots } = await buildReport(text, market, send);
-        await save({ id, idea: text, region: market, createdAt: new Date().toISOString(), paid: false, report, snapshots });
-        send({ type: "done", id });
+        const { report, snapshots } = await buildReport(idea, region, send);
+        send({ type: "done", id: await createReport(userId, idea, region, report, snapshots) });
       } catch (e) {
         console.error(e);
         // Full details stay in the server log; the page gets the first line only.

@@ -1,13 +1,31 @@
-# Production on a server: put DOMAIN=<your host> in .env next to this file, keys in .env.local, then
-#   docker compose -f compose.prod.yaml up -d --build
-# Caddy serves HTTPS with an automatic Let's Encrypt certificate and proxies to the app.
+# Production on a server: put DOMAIN=<host> and POSTGRES_PASSWORD=<random> in .env next to this file,
+# app keys in .env.local, then: docker compose -f compose.prod.yaml up -d --build
+# Caddy serves HTTPS with an automatic Let's Encrypt certificate. Postgres is only reachable from the app.
 services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hindsight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: hindsight
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hindsight -d hindsight"]
+      interval: 3s
+      retries: 20
   app:
     build: .
     restart: unless-stopped
     env_file: .env.local
+    environment:
+      DATABASE_URL: postgres://hindsight:${POSTGRES_PASSWORD}@db:5432/hindsight
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
-      - data:/app/data
+      - data:/app/legacy-data:ro # reports saved as JSON before the database existed (one-time import)
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -22,5 +40,6 @@ services:
     depends_on:
       - app
 volumes:
+  pgdata:
   data:
   caddy:

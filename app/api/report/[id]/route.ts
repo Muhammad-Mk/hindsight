@@ -1,15 +1,34 @@
+import { currentUserId, unauthorized } from "@/lib/auth";
 import { normalize } from "@/lib/report";
-import { isPro, load } from "@/lib/store";
+import { activeSubscription, canView, deleteReport, getReport, reportUnlocked } from "@/lib/store";
 
-// Unpaid reports show every company; the playbook, open gaps and pricing stay locked
-// until the report is bought (€9) or the visitor has Pro.
+// Every company is visible in the preview; the playbook, open gaps and pricing need the report
+// bought (€9) or Pro. Reports are private to their owner.
 export async function GET(_req: Request, { params }: RouteContext<"/api/report/[id]">) {
-  const rec = await load((await params).id);
-  if (!rec) return Response.json({ error: "Report not found" }, { status: 404 });
-  const pro = await isPro();
-  const report = normalize(rec.report);
-  if (rec.paid || pro) return Response.json({ ...rec, report, paid: true, pro });
+  const userId = await currentUserId();
+  const row = await getReport((await params).id);
+  if (!row || !canView(row, userId)) return Response.json({ error: "Report not found" }, { status: 404 });
 
+  const [paid, pro] = await Promise.all([reportUnlocked(row, userId), userId ? activeSubscription(userId) : null]);
+  const report = normalize(row.report);
   const { verdict, summary, risk_score, top_killers, dead, winners } = report;
-  return Response.json({ ...rec, pro, report: { verdict, summary, risk_score, top_killers, dead, winners } });
+  return Response.json({
+    id: row.id,
+    idea: row.idea,
+    region: row.region,
+    createdAt: row.createdAt,
+    owner: row.userId === userId,
+    signedIn: !!userId,
+    paid,
+    pro: !!pro,
+    snapshots: row.snapshots,
+    report: paid ? report : { verdict, summary, risk_score, top_killers, dead, winners },
+  });
+}
+
+export async function DELETE(_req: Request, { params }: RouteContext<"/api/report/[id]">) {
+  const userId = await currentUserId();
+  if (!userId) return unauthorized();
+  const ok = await deleteReport(userId, (await params).id);
+  return ok ? Response.json({ ok: true }) : Response.json({ error: "Report not found" }, { status: 404 });
 }

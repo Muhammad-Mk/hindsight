@@ -1,9 +1,21 @@
 # Dev: docker compose up, then open http://localhost:3000
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hindsight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hindsight_dev}
+      POSTGRES_DB: hindsight
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hindsight -d hindsight"]
+      interval: 3s
+      retries: 20
   app:
     image: node:24-alpine
     working_dir: /app
-    command: sh -c "npm ci && npm run dev -- -H 0.0.0.0"
+    command: sh -c "npm ci && node scripts/migrate.mjs && npm run dev -- -H 0.0.0.0"
     ports:
       - "3000:3000"
     env_file:
@@ -13,7 +25,13 @@ services:
         required: false
     environment:
       WATCHPACK_POLLING: "true"
+      DATABASE_URL: postgres://hindsight:${POSTGRES_PASSWORD:-hindsight_dev}@db:5432/hindsight
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
       - .:/app
       - /app/node_modules
       - /app/.next
+volumes:
+  pgdata:

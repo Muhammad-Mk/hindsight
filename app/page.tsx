@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 import type { Clarify, Progress } from "@/lib/report";
-import { activateProFromUrl, Aurora, emptyLive, Graveyard, LiveProgress, Logo, MarketPicker, Reveal, startCheckout, type Live } from "./ui";
+import { useSession } from "next-auth/react";
+import { AccountMenu, Aurora, emptyLive, goSignIn, Graveyard, LiveProgress, Logo, MarketPicker, Reveal, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
 
@@ -34,14 +35,14 @@ export default function Home() {
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<Live>(emptyLive);
-  const [pro, setPro] = useState(false);
+  const { status } = useSession();
   const [region, setRegion] = useState("Worldwide");
   const [phase, setPhase] = useState<"input" | "clarifying" | "choose">("input");
   const [options, setOptions] = useState<Clarify["options"]>([]);
 
   // Step 1: if the idea could mean several markets (e.g. "ResQ"), let the user pick one first.
   async function check(text: string) {
-    if (text.trim().length < 3) return;
+    if (text.trim().length < 3 || !requireAccount(text)) return;
     setPhase("clarifying");
     const res = await fetch("/api/clarify", { method: "POST", body: JSON.stringify({ idea: text }) }).catch(() => null);
     const c: Clarify | null = await res?.json().catch(() => null);
@@ -54,21 +55,32 @@ export default function Home() {
     }
   }
 
+  // Coming back from sign-in with the idea they had typed (?idea=…&region=…): restore it.
   useEffect(() => {
-    activateProFromUrl()
-      .then(() => fetch("/api/pro"))
-      .then((r) => r.json())
-      .then((j) => setPro(!!j.pro))
-      .catch(() => {});
+    const q = new URLSearchParams(window.location.search);
+    // Restoring state from the URL once on load is the intended use of an effect here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (q.get("idea")) setIdea(q.get("idea")!.slice(0, 200));
+    if (q.get("region")) setRegion(q.get("region")!.slice(0, 60));
+    if (q.size) window.history.replaceState(null, "", "/");
   }, []);
 
+  // Research costs real money, so it needs an account; keep the idea across the sign-in round trip.
+  function requireAccount(text: string) {
+    if (status === "authenticated") return true;
+    window.history.replaceState(null, "", `/?${new URLSearchParams({ idea: text, region })}`);
+    goSignIn("Create a free account to run your first report.");
+    return false;
+  }
+
   async function run(text: string) {
-    if (text.trim().length < 3) return;
+    if (text.trim().length < 3 || !requireAccount(text)) return;
     setBusy(true);
     setIdea(text);
     setLive(emptyLive);
     try {
       const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text, region }) });
+      if (res.status === 401) return goSignIn("Please sign in again to continue.");
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? `Request failed (${res.status})`);
 
       // The server streams one JSON progress event per line.
@@ -115,16 +127,7 @@ export default function Home() {
 
       <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
         <Logo />
-        {pro ? (
-          <span className="glass rounded-full px-4 py-1.5 text-xs text-teal">Pro · unlimited reports</span>
-        ) : (
-          <button
-            onClick={() => startCheckout("pro")}
-            className="glass rounded-full px-4 py-1.5 text-xs text-ink transition hover:border-violet/50 hover:text-violet"
-          >
-            Go Pro · €49/month
-          </button>
-        )}
+        <AccountMenu />
       </nav>
 
       <section className="mx-auto relative z-20 flex w-full max-w-3xl flex-col items-center px-4 pt-10 text-center sm:px-6 lg:pt-16">

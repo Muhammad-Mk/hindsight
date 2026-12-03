@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Report, Snapshot } from "@/lib/report";
-import { activateProFromUrl, Aurora, Check, Favicon, Logo, Reveal, startCheckout, Tilt } from "../../ui";
+import { AccountMenu, Aurora, Check, Favicon, Logo, Reveal, startCheckout, Tilt } from "../../ui";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
 type Data = {
@@ -135,12 +135,11 @@ export default function ReportPage() {
     // Back from CREEM checkout: show progress until the payment is confirmed.
     const query = new URLSearchParams(window.location.search);
     const checkoutId = query.get("checkout_id");
-    if (query.get("pro")) {
-      activateProFromUrl();
-    } else if (checkoutId) {
+    const order = query.get("order");
+    if (checkoutId && order) {
       confirming = true;
       toast.loading("Confirming your payment…", { id: "payment" });
-      fetch(`/api/report/${id}/confirm`, { method: "POST", body: JSON.stringify({ checkout_id: checkoutId }) }).catch(() => {});
+      fetch("/api/orders/confirm", { method: "POST", body: JSON.stringify({ order, checkout_id: checkoutId }) }).catch(() => {});
     }
     async function tick() {
       const res = await fetch(`/api/report/${id}`).catch(() => null);
@@ -149,8 +148,9 @@ export default function ReportPage() {
       if (!res || !json) return void setTimeout(tick, 3000); // network blip: try again
       if (!res.ok) return setError(json.error);
       setData(json);
-      if (json.paid && (wasUnpaid || confirming) && !json.pro) {
-        toast.success("Payment confirmed", { id: "payment", description: "Your full pre-mortem is unlocked." });
+      if (json.paid && (wasUnpaid || confirming)) {
+        if (json.pro) toast.success("Welcome to Hindsight Pro", { id: "payment", description: "Every report is now unlocked." });
+        else toast.success("Payment confirmed", { id: "payment", description: "Your full pre-mortem is unlocked." });
         confirming = false;
         window.history.replaceState(null, "", window.location.pathname);
       }
@@ -184,6 +184,7 @@ export default function ReportPage() {
             <span className={`glass rounded-full px-3 py-1 text-xs ${data.paid ? "text-teal" : "text-muted"}`}>
               {data.pro ? "Pro" : data.paid ? "Full report unlocked" : "Free preview"}
             </span>
+            <AccountMenu />
           </div>
         )}
       </nav>

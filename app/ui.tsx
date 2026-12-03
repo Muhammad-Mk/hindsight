@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
 
 export function Aurora({ dim = false }: { dim?: boolean }) {
@@ -336,38 +337,12 @@ export async function startCheckout(
     body: JSON.stringify({ id, plan }),
   });
   const json = await res.json().catch(() => ({}));
+  if (res.status === 401) return goSignIn("Sign in to unlock reports.");
   if (res.ok) window.location.href = json.url;
   else
     toast.error("Couldn't open checkout", {
       description: json.error ?? `Request failed (${res.status})`,
     });
-}
-
-// Back from the Pro checkout (?pro=<token>&checkout_id=...): activate Pro and store the pass.
-// Returns null when the URL isn't a Pro return.
-export async function activateProFromUrl(): Promise<boolean | null> {
-  const query = new URLSearchParams(window.location.search);
-  const token = query.get("pro");
-  if (!token) return null;
-  toast.loading("Activating Pro…", { id: "payment" });
-  const res = await fetch("/api/pro", {
-    method: "POST",
-    body: JSON.stringify({ token, checkout_id: query.get("checkout_id") }),
-  }).catch(() => null);
-  const json = await res?.json().catch(() => null);
-  if (!json?.pro) {
-    toast.error("Pro isn't active yet", {
-      id: "payment",
-      description: "We couldn't confirm the payment. Refresh in a moment.",
-    });
-    return false;
-  }
-  toast.success("Welcome to Hindsight Pro", {
-    id: "payment",
-    description: "Every report is now unlocked.",
-  });
-  window.history.replaceState(null, "", window.location.pathname);
-  return true;
 }
 
 export const COUNTRIES = ["Finland", "Sweden", "Norway", "Denmark", "Estonia", "Germany", "France", "Netherlands", "Spain", "Italy", "United Kingdom", "Ireland", "Poland", "United States", "Canada", "India", "Pakistan", "United Arab Emirates", "Saudi Arabia", "Singapore", "Australia", "Brazil", "Nigeria", "Japan"];
@@ -451,5 +426,95 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
         </div>
       )}
     </div>
+  );
+}
+
+// Send the visitor to sign in, then back to where they were.
+export function goSignIn(message?: string) {
+  if (message) toast.info(message);
+  const back = window.location.pathname + window.location.search;
+  window.location.href = `/signin?callbackUrl=${encodeURIComponent(back)}`;
+}
+
+function Avatar({ name, image, size = 32 }: { name?: string | null; image?: string | null; size?: number }) {
+  return image ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={image} alt="" width={size} height={size} className="rounded-full" referrerPolicy="no-referrer" />
+  ) : (
+    <span className="grid place-items-center rounded-full bg-white/10 text-xs font-semibold text-ink" style={{ width: size, height: size }}>
+      {(name ?? "?").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+// Top-right of every page: "Sign in", or the user's avatar with a menu.
+export function AccountMenu() {
+  const { data, status } = useSession();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  if (status === "loading") return <span className="size-8 animate-pulse rounded-full bg-white/10" />;
+  if (!data?.user)
+    return (
+      <Link href="/signin" className="rounded-full border border-white/15 px-4 py-1.5 text-sm text-ink transition hover:border-white/35">
+        Sign in
+      </Link>
+    );
+  const u = data.user;
+  const item = "block w-full rounded-lg px-3 py-2 text-left text-sm text-ink/90 transition hover:bg-white/5";
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+        className="flex items-center gap-2 rounded-full p-0.5 ring-white/20 transition hover:ring-2"
+      >
+        <Avatar name={u.name ?? u.email} image={u.image} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-white/10 bg-[#0d121d] p-1.5 shadow-2xl shadow-black/70">
+          <div className="px-3 py-2">
+            <p className="truncate text-sm font-medium text-ink">{u.name ?? "Your account"}</p>
+            <p className="truncate text-xs text-muted">{u.email}</p>
+          </div>
+          <div className="my-1 h-px bg-white/5" />
+          <Link role="menuitem" href="/dashboard" className={item}>
+            My reports
+          </Link>
+          <Link role="menuitem" href="/billing" className={item}>
+            Plan &amp; billing
+          </Link>
+          <Link role="menuitem" href="/settings" className={item}>
+            Settings
+          </Link>
+          <div className="my-1 h-px bg-white/5" />
+          <button role="menuitem" onClick={() => signOut({ callbackUrl: "/" })} className={item}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Standard frame for account pages.
+export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return (
+    <main className="relative flex flex-1 flex-col">
+      <Aurora dim />
+      <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-6 sm:px-6">
+        <Logo />
+        <AccountMenu />
+      </nav>
+      <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 pb-24 sm:px-6`}>{children}</div>
+    </main>
   );
 }
