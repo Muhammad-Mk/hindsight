@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent,
@@ -99,7 +100,6 @@ export function Graveyard({ backdrop = false }: { backdrop?: boolean }) {
   const graves = backdrop ? FIELD : TOMBS;
   return (
     <>
-      {backdrop && <div className="moon sky" aria-hidden />}
       <div className={backdrop ? "backdrop" : "graveyard"} aria-hidden>
         {!backdrop && <div className="moon" />}
         <div className="scene">
@@ -368,4 +368,88 @@ export async function activateProFromUrl(): Promise<boolean | null> {
   });
   window.history.replaceState(null, "", window.location.pathname);
   return true;
+}
+
+export const COUNTRIES = ["Finland", "Sweden", "Norway", "Denmark", "Estonia", "Germany", "France", "Netherlands", "Spain", "Italy", "United Kingdom", "Ireland", "Poland", "United States", "Canada", "India", "Pakistan", "United Arab Emirates", "Saudi Arabia", "Singapore", "Australia", "Brazil", "Nigeria", "Japan"];
+
+// Searchable market picker: "Worldwide" or one country (any name can be typed).
+export function MarketPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const list = ["Worldwide", ...COUNTRIES].filter((c) => c.toLowerCase().includes(q.trim().toLowerCase()));
+  const typed = q.trim();
+  const pick = (c: string) => {
+    onChange(c);
+    setOpen(false);
+    setQ("");
+  };
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-3.5 py-1.5 text-sm text-ink transition hover:border-white/25"
+      >
+        <svg className="size-4 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+          <circle cx="10" cy="10" r="7.5" />
+          <path d="M2.5 10h15M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15" />
+        </svg>
+        {value}
+        <svg className={`size-3.5 text-muted transition ${open ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-xl border border-white/10 bg-[#0d121d] p-1.5 text-left shadow-2xl shadow-black/70">
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (list[0] || typed) pick(list[0] ?? typed);
+              }
+            }}
+            placeholder="Search a country…"
+            aria-label="Search a country"
+            className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none placeholder:text-muted/60"
+          />
+          <ul role="listbox" className="mt-1 max-h-60 overflow-auto">
+            {list.map((c) => (
+              <li key={c}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={c === value}
+                  onClick={() => pick(c)}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition hover:bg-white/5 ${c === value ? "text-teal" : "text-ink/90"}`}
+                >
+                  {c}
+                  {c === value && <Check />}
+                </button>
+              </li>
+            ))}
+            {typed && !list.some((c) => c.toLowerCase() === typed.toLowerCase()) && (
+              <li>
+                <button type="button" onClick={() => pick(typed)} className="w-full rounded-lg px-3 py-1.5 text-left text-sm text-teal hover:bg-white/5">
+                  Use &ldquo;{typed}&rdquo;
+                </button>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 }

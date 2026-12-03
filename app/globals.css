@@ -78,7 +78,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-geist-s
 @media (max-width: 640px) { .graveyard { height: 340px; } .scene { scale: .62; } }
 
 /* Graveyard as a full-page background */
-.backdrop { position: fixed; inset: auto 0 0 0; height: 58vh; perspective: 1200px; z-index: -1; pointer-events: none; opacity: .5;
+.backdrop { position: fixed; inset: auto 0 0 0; height: 46vh; perspective: 1200px; z-index: -1; pointer-events: none; opacity: .5;
   mask-image: linear-gradient(to top, #000 60%, transparent); -webkit-mask-image: linear-gradient(to top, #000 60%, transparent); }
 .backdrop .scene { transform: rotateX(calc(6deg + var(--py, 0) * 4deg)) rotateY(calc(var(--px, 0) * 8deg)); }
 .backdrop .tomb { bottom: 16%; }
@@ -113,7 +113,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-geist-s
 .btn-primary { background: #e8f1ee; color: #07110e; font-weight: 600;
   box-shadow: 0 10px 30px -10px rgba(200,240,230,.35); transition: transform .2s, box-shadow .2s, filter .2s, background .2s; }
 .btn-primary:hover { transform: translateY(-1px); background: #ffffff; box-shadow: 0 16px 40px -10px rgba(200,240,230,.5); }
-.btn-primary:disabled { filter: grayscale(.7) brightness(.7); transform: none; }
+.btn-primary:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
 
 /* Old-web look for archived homepages */
 .archive { position: relative; filter: sepia(.28) saturate(.75) contrast(.95); }

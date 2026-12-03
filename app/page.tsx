@@ -4,10 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 import type { Clarify, Progress } from "@/lib/report";
-import { activateProFromUrl, Aurora, emptyLive, Graveyard, LiveProgress, Logo, Reveal, startCheckout, Tilt, type Live } from "./ui";
+import { activateProFromUrl, Aurora, emptyLive, Graveyard, LiveProgress, Logo, MarketPicker, Reveal, startCheckout, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
-const COUNTRIES = ["Finland", "Sweden", "Norway", "Denmark", "Estonia", "Germany", "France", "Netherlands", "Spain", "Italy", "United Kingdom", "Ireland", "Poland", "United States", "Canada", "India", "Pakistan", "United Arab Emirates", "Saudi Arabia", "Singapore", "Australia", "Brazil", "Nigeria", "Japan"];
 
 const STEPS = [
   {
@@ -36,11 +35,9 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<Live>(emptyLive);
   const [pro, setPro] = useState(false);
-  const [scope, setScope] = useState<"world" | "country">("world");
-  const [country, setCountry] = useState("");
+  const [region, setRegion] = useState("Worldwide");
   const [phase, setPhase] = useState<"input" | "clarifying" | "choose">("input");
   const [options, setOptions] = useState<Clarify["options"]>([]);
-  const region = scope === "country" && country.trim() ? country.trim() : "Worldwide";
 
   // Step 1: if the idea could mean several markets (e.g. "ResQ"), let the user pick one first.
   async function check(text: string) {
@@ -130,7 +127,7 @@ export default function Home() {
         )}
       </nav>
 
-      <section className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-10 text-center sm:px-6 lg:pt-16">
+      <section className="mx-auto relative z-20 flex w-full max-w-3xl flex-col items-center px-4 pt-10 text-center sm:px-6 lg:pt-16">
         <div className="flex w-full flex-col items-center gap-6">
           <Reveal className={busy ? "hidden" : ""}>
             <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs text-muted">
@@ -175,37 +172,11 @@ export default function Home() {
                   </div>
                 </form>
 
-                <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-                  <span className="text-muted">Market:</span>
-                  <div className="glass flex rounded-full p-0.5">
-                    {(["world", "country"] as const).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => setScope(k)}
-                        className={`rounded-full px-3 py-1 transition ${scope === k ? "bg-teal/15 text-teal" : "text-muted hover:text-ink"}`}
-                      >
-                        {k === "world" ? "Worldwide" : "A specific country"}
-                      </button>
-                    ))}
+                <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted">Market</span>
+                    <MarketPicker value={region} onChange={setRegion} />
                   </div>
-                  {scope === "country" && (
-                    <>
-                      <input
-                        list="countries"
-                        value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                        placeholder="e.g. Finland"
-                        aria-label="Country"
-                        className="glass w-40 rounded-full px-3 py-1 outline-none placeholder:text-muted/60 focus:border-teal/50"
-                      />
-                      <datalist id="countries">
-                        {COUNTRIES.map((c) => (
-                          <option key={c} value={c} />
-                        ))}
-                      </datalist>
-                    </>
-                  )}
                 </div>
 
                 {phase === "choose" && (
@@ -249,7 +220,7 @@ export default function Home() {
                   {EXAMPLES.map((ex) => (
                     <button
                       key={ex}
-                      className="glass rounded-full px-3 py-1 text-ink/90 transition hover:border-teal/50 hover:text-teal"
+                      className="rounded-full border border-white/10 bg-white/[.03] px-3 py-1 text-ink/85 transition hover:border-white/25 hover:text-ink"
                       onClick={() => {
                         setIdea(ex);
                         run(ex);
@@ -265,23 +236,81 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-20 pt-28 sm:px-6 md:grid-cols-3">
-        {STEPS.map((s, i) => (
-          <Reveal key={s.n} delay={0.35 + i * 0.1}>
-            <Tilt className="glass solid h-full p-6">
-              <div className="lift flex h-full flex-col gap-3">
-                <span className="font-serif text-4xl text-teal/80">{s.n}</span>
-                <h2 className="text-xl font-semibold">{s.title}</h2>
-                <p className="flex-1 text-sm leading-relaxed text-muted">{s.text}</p>
-                <span className="w-fit rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-muted">{s.tag}</span>
-              </div>
-            </Tilt>
+      {!busy && (
+        <section className="mx-auto w-full max-w-4xl px-4 pb-16 pt-24 sm:px-6">
+          <Reveal className="text-center">
+            <p className="text-xs uppercase tracking-[.25em] text-muted">What you get</p>
+            <h2 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">A sourced pre-mortem in about a minute</h2>
           </Reveal>
-        ))}
-      </section>
 
-      <footer className="mx-auto w-full max-w-6xl px-4 pb-10 text-center text-xs text-muted sm:px-6">
-        Built at Arctic Express 2026 · Research by Keenable · Analysis by Claude · Payments by CREEM
+          <Reveal delay={0.1}>
+            <div className="glass solid mt-10 p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                <span className="uppercase tracking-[.2em]">Sample report · Finland</span>
+                <span>10-minute grocery delivery</span>
+              </div>
+              <p className="mt-4 font-serif text-2xl leading-snug sm:text-3xl">
+                &ldquo;Pure 10-minute dark stores have died in Finland; only a niche, asset-light, larger-basket model can work.&rdquo;
+              </p>
+              <div className="mt-6 grid grid-cols-3 gap-3">
+                {[
+                  { v: "9/10", l: "High risk", c: "text-rose" },
+                  { v: "5", l: "died trying", c: "text-rose" },
+                  { v: "5", l: "still winning", c: "text-teal" },
+                ].map((x) => (
+                  <div key={x.l} className="rounded-xl border border-white/5 bg-white/[.02] p-4">
+                    <p className={`font-serif text-4xl leading-none ${x.c}`}>{x.v}</p>
+                    <p className="mt-1.5 text-xs text-muted">{x.l}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 space-y-2.5">
+                {[
+                  ["Unit economics", 4],
+                  ["Funding dried up", 3],
+                  ["Competition", 2],
+                ].map(([k, n]) => (
+                  <div key={k} className="grid grid-cols-[9rem_1fr_auto] items-center gap-3 text-sm">
+                    <span className="text-ink/90">{k}</span>
+                    <span className="h-2 overflow-hidden rounded-full bg-white/5">
+                      <span className="bar block h-full rounded-full bg-rose/70" style={{ width: `${(Number(n) / 5) * 100}%` }} />
+                    </span>
+                    <span className="text-xs tabular-nums text-muted">{n} of 5</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {[
+                  { name: "Kavall", tag: "Funding dried up", text: "Nordic 10-minute dark stores; sold in distress, then went bankrupt.", dead: true },
+                  { name: "Wolt Market", tag: "Retail partnerships", text: "Delivers from partner stores, so it never owns the shelves.", dead: false },
+                ].map((c) => (
+                  <div key={c.name} className={`rounded-xl border-l-2 bg-white/[.02] p-4 ${c.dead ? "border-rose/70" : "border-teal/70"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-serif text-xl">{c.name}</p>
+                      <span className={`text-[10px] uppercase tracking-[.2em] ${c.dead ? "text-rose" : "text-teal"}`}>{c.dead ? "R.I.P." : "Winning"}</span>
+                    </div>
+                    <p className={`mt-1 text-xs ${c.dead ? "text-rose/90" : "text-teal/90"}`}>{c.tag}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-ink/85">{c.text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Reveal>
+
+          <div className="glass solid mt-6 grid gap-8 p-6 sm:grid-cols-3 sm:p-8">
+            {STEPS.map((x, i) => (
+              <Reveal key={x.n} delay={0.1 + i * 0.08}>
+                <p className="font-serif text-3xl text-teal/70">{x.n}</p>
+                <h3 className="mt-2 font-semibold">{x.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">{x.text}</p>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-10 pt-6 text-center text-xs text-muted/80 sm:px-6">
+        Powered by Keenable, Claude, CREEM and Verda · Built at Arctic Express 2026
       </footer>
     </main>
   );

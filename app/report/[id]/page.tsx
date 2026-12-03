@@ -131,12 +131,14 @@ export default function ReportPage() {
   useEffect(() => {
     let stop = false;
     let wasUnpaid = false;
+    let confirming = false;
     // Back from CREEM checkout: show progress until the payment is confirmed.
     const query = new URLSearchParams(window.location.search);
     const checkoutId = query.get("checkout_id");
     if (query.get("pro")) {
       activateProFromUrl();
     } else if (checkoutId) {
+      confirming = true;
       toast.loading("Confirming your payment…", { id: "payment" });
       fetch(`/api/report/${id}/confirm`, { method: "POST", body: JSON.stringify({ checkout_id: checkoutId }) }).catch(() => {});
     }
@@ -147,8 +149,11 @@ export default function ReportPage() {
       if (!res || !json) return void setTimeout(tick, 3000); // network blip: try again
       if (!res.ok) return setError(json.error);
       setData(json);
-      if (json.paid && wasUnpaid && !json.pro)
+      if (json.paid && (wasUnpaid || confirming) && !json.pro) {
         toast.success("Payment confirmed", { id: "payment", description: "Your full pre-mortem is unlocked." });
+        confirming = false;
+        window.history.replaceState(null, "", window.location.pathname);
+      }
       wasUnpaid = !json.paid;
       if (!json.paid) setTimeout(tick, 3000);
     }
@@ -219,8 +224,12 @@ export default function ReportPage() {
 
       {/* Scoreboard */}
       <Reveal delay={0.1}>
-        <div className="grid gap-4 md:grid-cols-[1.4fr_1fr_1fr]">
-          <div className="glass p-6">{report.risk_score > 0 ? <RiskGauge score={report.risk_score} /> : <p className="text-muted">Risk score not available for this report.</p>}</div>
+        <div className={`grid gap-4 ${report.risk_score > 0 ? "md:grid-cols-[1.4fr_1fr_1fr]" : "md:grid-cols-2"}`}>
+          {report.risk_score > 0 && (
+            <div className="glass p-6">
+              <RiskGauge score={report.risk_score} />
+            </div>
+          )}
           <div className="glass flex flex-col justify-center p-6">
             <p className="font-serif text-6xl leading-none text-rose">{report.dead.length}</p>
             <p className="mt-2 text-sm text-ink">companies died trying</p>
@@ -258,7 +267,7 @@ export default function ReportPage() {
         <Reveal>
           <Heading kicker="The graveyard" title="Why they died" note="Tap a company for the full story" />
         </Reveal>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
           {report.dead.length === 0 && (
             <p className="glass p-6 text-ink/85 md:col-span-2">
               No shutdowns found for this idea. That can mean open ground, or that the idea is new or described too broadly.
@@ -301,7 +310,7 @@ export default function ReportPage() {
         <Reveal>
           <Heading kicker="The survivors" title="Why they won" />
         </Reveal>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
           {report.winners.map((w, i) => (
             <Reveal key={w.name} delay={0.05 + i * 0.06}>
               <Tilt className="glass relative h-full overflow-hidden p-5" max={4}>
@@ -333,17 +342,23 @@ export default function ReportPage() {
             <Reveal>
               <Heading kicker="Your move" title="Your playbook" />
             </Reveal>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <ol className="glass divide-y divide-white/5">
               {report.playbook?.map((p, i) => (
-                <Reveal key={p.title} delay={0.05 + i * 0.06}>
-                  <div className="glass h-full p-5">
-                    <span className="font-serif text-4xl text-teal/80">{String(i + 1).padStart(2, "0")}</span>
-                    <h3 className="mt-2 text-lg font-semibold leading-snug">{p.title}</h3>
-                    {p.detail && <p className="mt-2 text-sm leading-relaxed text-muted">{p.detail}</p>}
+                <li key={p.title} className="flex gap-5 p-5 sm:p-6">
+                  <span className="font-serif text-3xl leading-none text-teal/80">{String(i + 1).padStart(2, "0")}</span>
+                  <div className="min-w-0">
+                    {p.detail ? (
+                      <>
+                        <p className="text-lg font-semibold leading-snug">{p.title}</p>
+                        <p className="mt-1 leading-relaxed text-muted">{p.detail}</p>
+                      </>
+                    ) : (
+                      <p className="leading-relaxed text-ink/90">{p.title}</p>
+                    )}
                   </div>
-                </Reveal>
+                </li>
               ))}
-            </div>
+            </ol>
           </section>
 
           <section className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
@@ -356,7 +371,7 @@ export default function ReportPage() {
                     <li key={p.title} className="flex gap-3">
                       <Check className="mt-1 text-teal" />
                       <div>
-                        <p className="font-medium text-ink">{p.title}</p>
+                        <p className={p.detail ? "font-medium text-ink" : "text-sm leading-relaxed text-ink/90"}>{p.title}</p>
                         {p.detail && <p className="text-sm leading-relaxed text-muted">{p.detail}</p>}
                       </div>
                     </li>
