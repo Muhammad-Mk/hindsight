@@ -362,16 +362,16 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
                   role="option"
                   aria-selected={c === value}
                   onClick={() => pick(c)}
-                  className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 text-sm transition hover:bg-subtle ${c === value ? "text-teal" : "text-ink/90"}`}
+                  className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 text-sm transition hover:bg-subtle ${c === value ? "bg-subtle font-medium text-ink" : "text-ink/80"}`}
                 >
                   {c}
-                  {c === value && <Check />}
+                  {c === value && <Check className="size-4 text-ink" />}
                 </button>
               </li>
             ))}
             {typed && !list.some((c) => c.toLowerCase() === typed.toLowerCase()) && (
               <li>
-                <button type="button" onClick={() => pick(typed)} className="w-full rounded-md px-3 py-1.5 text-left text-sm text-teal hover:bg-subtle">
+                <button type="button" onClick={() => pick(typed)} className="w-full rounded-md px-3 py-1.5 text-left text-sm text-blue hover:bg-subtle">
                   Use &ldquo;{typed}&rdquo;
                 </button>
               </li>

@@ -30,6 +30,27 @@ function ToastIcon({ d }: { d: string }) {
   );
 }
 
+const SPECKS = [6, 14, 23, 31, 42, 55, 63, 71, 82, 91];
+
+// Animated backdrop shared by every page (styles in globals.css).
+function Scene() {
+  return (
+    <div className="scene" aria-hidden>
+      <div className="scene-glow" />
+      <div className="orbit o1">
+        <i />
+      </div>
+      <div className="orbit o2">
+        <i />
+      </div>
+      <div className="scene-floor" />
+      {SPECKS.map((x, i) => (
+        <span key={x} className="speck" style={{ "--x": `${x}%`, "--d": `${(i * 1.7) % 14}s` } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -41,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <Scene />
         <Providers>{children}</Providers>
         <Toaster
           position="bottom-right"

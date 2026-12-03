@@ -18,6 +18,8 @@
   --violet: #7c3aed;
   --shadow: 0 1px 2px rgba(0, 0, 0, .04);
   --grid: rgba(0, 0, 0, .045);
+  --floor: rgba(37, 99, 235, .22);
+  --glow: rgba(37, 99, 235, .13);
   color-scheme: light;
 }
 
@@ -36,6 +38,8 @@
   --violet: #a78bfa;
   --shadow: none;
   --grid: rgba(255, 255, 255, .045);
+  --floor: rgba(96, 165, 250, .2);
+  --glow: rgba(59, 130, 246, .16);
   color-scheme: dark;
 }
 
@@ -59,10 +63,31 @@
 body { background: var(--bg); color: var(--ink); font-family: var(--font-geist-sans), system-ui, sans-serif; }
 ::selection { background: color-mix(in srgb, var(--ink) 15%, transparent); }
 
-/* Faint grid behind the hero, fading out at the edges. */
-.grid-bg { position: absolute; inset: 0 0 auto 0; height: 640px; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 48px 48px; mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%); }
+/* ---------- Background scene (fixed behind every page) ----------
+   A light source above the content, a 3D grid floor gliding towards the viewer, and a few slow drifting specks. */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.scene-glow { position: absolute; left: 50%; top: -28vh; width: min(1200px, 130vw); height: 75vh; margin-left: calc(min(1200px, 130vw) / -2);
+  background: radial-gradient(closest-side, var(--glow), transparent); animation: breathe 10s ease-in-out infinite alternate; }
+.scene-floor { position: absolute; left: -50%; right: -50%; bottom: -2vh; height: 66vh; transform-origin: 50% 100%;
+  transform: perspective(520px) rotateX(64deg);
+  background-image: linear-gradient(var(--floor) 1px, transparent 1px), linear-gradient(90deg, var(--floor) 1px, transparent 1px);
+  background-size: 72px 72px; animation: glide 5s linear infinite;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 92%); mask-image: linear-gradient(to top, #000 0%, transparent 92%); }
+/* Tilted rings with a light travelling around each, behind the headline (squashed circles read as 3D orbits). */
+.orbit { position: absolute; left: 50%; top: 36vh; transform: translate(-50%, -50%) scaleY(.26); }
+.orbit i { position: absolute; inset: 0; border: 1.5px solid var(--floor); border-radius: 50%; animation: spin 36s linear infinite; }
+.orbit i::after { content: ""; position: absolute; top: 50%; left: -5px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--blue); box-shadow: 0 0 16px 2px var(--blue); }
+.orbit.o1 { width: 820px; height: 820px; }
+.orbit.o2 { width: 1240px; height: 1240px; }
+.orbit.o2 i { animation-duration: 60s; animation-direction: reverse; }
+.orbit.o2 i::after { opacity: .55; }
+@keyframes spin { to { rotate: 360deg; } }
+.speck { position: absolute; width: 3px; height: 3px; border-radius: 999px; background: var(--floor); opacity: 0;
+  animation: float 14s linear infinite; animation-delay: var(--d); left: var(--x); bottom: 8vh; }
+@keyframes glide { to { background-position: 0 72px; } }
+@keyframes breathe { from { opacity: .7; scale: .95; } to { opacity: 1; scale: 1.05; } }
+@keyframes float { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70vh); } }
 
 /* ---------- Surfaces ---------- */
 .glass { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }

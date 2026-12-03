@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import QRCode from "qrcode";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Report, Snapshot } from "@/lib/report";
 import {
@@ -37,69 +37,26 @@ const host = (url: string) =>
   url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 const knownYears = (y: string) => !/^[?\s–-]*$/.test(y);
 
-// "Open on phone": a QR code for this report's URL. Opens by itself right after a search finishes (?new=1).
+// QR code to this report's URL, shown beside the header on wide screens (on a phone you're already there).
 function PhoneQR() {
   const [svg, setSvg] = useState("");
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const fresh = useRef<boolean | null>(null); // read once, so a re-run of the effect doesn't lose it
   useEffect(() => {
     const url = new URL(window.location.href);
-    fresh.current ??= url.searchParams.has("new");
-    url.searchParams.delete("new");
-    window.history.replaceState(null, "", url);
-    QRCode.toString(`${url.origin}${url.pathname}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" }).then((s) => {
-      setSvg(s);
-      setOpen(!!fresh.current);
-    });
+    QRCode.toString(`${url.origin}${url.pathname}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" }).then(setSvg);
   }, []);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) =>
-      !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm transition hover:bg-subtle"
-      >
-        <svg
-          className="size-4"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          aria-hidden
-        >
-          <rect x="3" y="3" width="5" height="5" rx="1" />
-          <rect x="12" y="3" width="5" height="5" rx="1" />
-          <rect x="3" y="12" width="5" height="5" rx="1" />
-          <path
-            d="M12 12h2v2h-2zM15 15h2v2h-2zM12 16v1M16 12h1"
-            strokeLinecap="round"
-          />
+    <aside className="glass hidden p-4 lg:block">
+      {/* Dark-on-white in both themes so every phone camera can read it. The SVG comes from the qrcode library. */}
+      <div className="aspect-square rounded-lg bg-white p-3 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+      <p className="mt-3 flex items-center gap-1.5 text-sm font-medium">
+        <svg className="size-4 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+          <rect x="5.5" y="2.5" width="9" height="15" rx="2" />
+          <path d="M9 14.5h2" strokeLinecap="round" />
         </svg>
-        Open on phone
-      </button>
-      {open && svg && (
-        <div className="absolute left-0 top-full z-30 mt-2 w-64 rounded-xl border border-line bg-surface p-4 shadow-lg">
-          {/* Dark-on-white in both themes so every phone camera can read it. The SVG comes from the qrcode library. */}
-          <div
-            className="rounded-lg bg-white p-3 [&>svg]:h-auto [&>svg]:w-full"
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
-          <p className="mt-3 text-sm font-medium">Scan to read on your phone</p>
-          <p className="mt-0.5 text-xs text-muted">
-            Sign in with the same account to open it.
-          </p>
-        </div>
-      )}
-    </div>
+        Read on your phone
+      </p>
+      <p className="mt-0.5 text-xs leading-relaxed text-muted">Scan with your camera, then sign in with the same account.</p>
+    </aside>
   );
 }
 
@@ -350,7 +307,8 @@ export default function ReportPage() {
   return shell(
     <div className="flex flex-col gap-16">
       {/* Verdict */}
-      <Reveal className="relative z-10 pt-4">
+      <Reveal className="grid gap-10 pt-4 lg:grid-cols-[1fr_14rem] lg:items-start">
+        <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-md border border-line px-2 py-0.5 font-medium text-muted">
             Pre-mortem · {data.region || "Worldwide"}
@@ -403,8 +361,9 @@ export default function ReportPage() {
               Download PDF report
             </a>
           )}
-          <PhoneQR />
         </div>
+        </div>
+        <PhoneQR />
       </Reveal>
 
       {/* Scoreboard */}
