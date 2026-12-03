@@ -1,0 +1,15 @@
+# Dev: docker compose up, then open http://localhost:3000
+services:
+  app:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- -H 0.0.0.0"
+    ports:
+      - "3000:3000"
+    env_file: .env.local
+    environment:
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
