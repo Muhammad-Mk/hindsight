@@ -7,6 +7,9 @@ import type { Clarify, Progress } from "@/lib/report";
 import { useSession } from "next-auth/react";
 import { emptyLive, goSignIn, LegalLinks, LiveProgress, MarketPicker, Reveal, startCheckout, TopNav, type Live } from "./ui";
 
+// Long ideas are shortened for display ("Monthly subscription for in-home cold-press juicing s…").
+const short = (t: string, n = 60) => (t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
+
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
 
 const STEPS = [
@@ -115,8 +118,12 @@ export default function Home() {
           const e = JSON.parse(line) as Progress;
           if (e.type === "error") throw new Error(e.message);
           if (e.type === "done") {
-            toast.success("Your pre-mortem is ready", { description: text });
-            return router.push(`/report/${e.id}`);
+            toast.success("Your pre-mortem is ready", { description: short(text) });
+            // Reset before leaving: Next keeps this page's state, so "back" must land on a fresh search box.
+            setBusy(false);
+            setLive(emptyLive);
+            setIdea("");
+            return router.push(`/report/${e.id}?new=1`);
           }
           setLive((l) => {
             if (e.type === "stage") return { ...l, stage: ["search", "pick", "archive", "write"].indexOf(e.stage) };
@@ -138,14 +145,15 @@ export default function Home() {
       <TopNav />
       <div className="grid-bg" aria-hidden />
 
-      <section className="relative mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-16 text-center sm:px-6 lg:pt-24">
+      {/* z-10 keeps the market dropdown above the sections below. */}
+      <section className={`relative z-10 mx-auto flex w-full flex-col items-center px-4 text-center sm:px-6 ${busy ? "max-w-4xl pt-10" : "max-w-3xl pt-16 lg:pt-24"}`}>
         <div className="flex w-full flex-col items-center gap-6">
           <Reveal className={busy ? "hidden" : ""}>
             <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
               <span className="size-1.5 rounded-full bg-teal" /> Most startup ideas have been tried before
             </span>
           </Reveal>
-          <Reveal delay={0.05}>
+          <Reveal delay={0.05} className={busy ? "hidden" : ""}>
             <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-[-0.035em] sm:text-6xl">
               Before you build it, see who <span className="text-muted">died trying.</span>
             </h1>
@@ -159,7 +167,7 @@ export default function Home() {
 
           <Reveal delay={0.3} className="w-full text-left">
             {busy ? (
-              <LiveProgress idea={region === "Worldwide" ? idea : `${idea} · ${region}`} live={live} />
+              <LiveProgress idea={idea} region={region} live={live} />
             ) : (
               <div className="flex flex-col gap-4">
                 <form
@@ -167,45 +175,57 @@ export default function Home() {
                     e.preventDefault();
                     check(idea);
                   }}
+                  className="rounded-2xl border border-blue/40 bg-surface shadow-[0_0_0_4px] shadow-blue/10 transition focus-within:border-blue focus-within:shadow-blue/20"
                 >
-                  <div className="flex items-center gap-2 rounded-xl border border-line bg-surface p-1.5 pl-4 shadow-sm transition focus-within:border-line-strong focus-within:ring-4 focus-within:ring-ink/5">
-                    <input
-                      className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none placeholder:text-muted/70"
-                      placeholder="Your startup idea…"
-                      value={idea}
-                      onChange={(e) => setIdea(e.target.value)}
-                      aria-label="Startup idea"
-                    />
-                    <button className="btn-primary shrink-0 rounded-lg px-5 py-2.5 text-sm" disabled={idea.trim().length < 3 || phase !== "input"}>
+                  <textarea
+                    rows={2}
+                    maxLength={200}
+                    className="block w-full resize-none bg-transparent px-4 pt-4 text-base leading-relaxed outline-none placeholder:text-muted/70"
+                    placeholder="Describe your startup idea, e.g. a subscription for fresh cold-pressed juice…"
+                    value={idea}
+                    onChange={(e) => setIdea(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter submits, Shift+Enter adds a line, like a chat prompt.
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    aria-label="Startup idea"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-3 pt-2">
+                    <div className="flex min-w-0 items-center gap-3 text-xs text-muted">
+                      <MarketPicker value={region} onChange={setRegion} />
+                      {usage && (
+                        <span className="hidden sm:inline">
+                          {Math.max(0, usage.limit - usage.reportsToday)} of {usage.limit} {usage.pro ? "" : "free "}left today
+                          {!usage.pro && (
+                            <>
+                              {" · "}
+                              <button type="button" onClick={() => startCheckout("pro")} className="text-ink underline-offset-2 hover:underline">
+                                Go Pro
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                      disabled={idea.trim().length < 3 || phase !== "input"}
+                    >
                       {phase === "clarifying" ? "Understanding…" : "Check my idea"}
+                      <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                        <path d="M4 10h12m0 0l-5-5m5 5l-5 5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
                     </button>
                   </div>
                 </form>
 
-                <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted">Market</span>
-                    <MarketPicker value={region} onChange={setRegion} />
-                  </div>
-                  {usage && (
-                    <span className="text-muted">
-                      {Math.max(0, usage.limit - usage.reportsToday)} of {usage.limit} {usage.pro ? "" : "free "}reports left today
-                      {!usage.pro && (
-                        <>
-                          {" · "}
-                          <button type="button" onClick={() => startCheckout("pro")} className="text-ink underline-offset-2 hover:underline">
-                            Go Pro
-                          </button>
-                        </>
-                      )}
-                    </span>
-                  )}
-                </div>
-
                 {phase === "choose" && (
                   <div className="glass reveal p-5">
                     <p className="text-lg font-semibold tracking-tight">Which market do you mean?</p>
-                    <p className="mt-1 text-sm text-muted">&ldquo;{idea}&rdquo; could mean different businesses. Pick one so we research the right companies.</p>
+                    <p className="mt-1 text-sm text-muted">&ldquo;{short(idea)}&rdquo; could mean different businesses. Pick one so we research the right companies.</p>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
                       {options.map((o) => (
                         <button

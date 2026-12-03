@@ -106,7 +106,7 @@ const newUsage = (): Usage => ({ inputTokens: 0, outputTokens: 0, keenableReques
 async function ask<T extends z.ZodType>(schema: T, prompt: string, effort: "low" | "medium" | "high", usage: Usage = newUsage()) {
   const res = await new Anthropic().beta.messages.parse({
     model: MODEL,
-    max_tokens: 16000,
+    max_tokens: 20000, // room for up to 15 + 15 companies; stays under the SDK limit for non-streaming calls
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort, format: betaZodOutputFormat(schema) },
@@ -141,16 +141,24 @@ async function snapshotOf(company: string, domain: string, shutdownYear: number)
   }
 }
 
-export async function buildReport(idea: string, region: string, emit: (e: Progress) => void = () => {}) {
+export async function buildReport(
+  idea: string,
+  region: string,
+  emit: (e: Progress) => void = () => {},
+  limits: { maxDead: number; maxWinners: number } = { maxDead: 5, maxWinners: 5 },
+) {
+  const { maxDead, maxWinners } = limits;
+  // Wider searches when admins ask for more companies (Keenable returns up to 25 per query).
+  const per = Math.min(25, Math.max(10, 2 * Math.max(maxDead, maxWinners)));
   const where = region && region !== "Worldwide" ? ` ${region}` : "";
   const scope = where ? `Focus on companies that operated in ${region}; fill gaps with the closest international examples.` : "Look worldwide.";
   const usage = newUsage();
   emit({ type: "stage", stage: "search" });
   const [dead, postmortems, winners, rivals] = await Promise.all([
-    search(`${idea}${where} startup shut down`, 10),
-    search(`${idea}${where} startup post-mortem why it failed`, 10),
-    search(`${idea}${where} market leader company pricing`, 10),
-    search(`${idea}${where} top startups competitors alternatives`, 10),
+    search(`${idea}${where} startup shut down`, per),
+    search(`${idea}${where} startup post-mortem why it failed`, per),
+    search(`${idea}${where} market leader company pricing`, per),
+    search(`${idea}${where} top startups competitors alternatives`, per),
   ]);
   const seen = new Set<string>();
   const sources = [...dead, ...postmortems, ...winners, ...rivals].filter((r) => !seen.has(r.url) && seen.add(r.url));
@@ -160,7 +168,10 @@ export async function buildReport(idea: string, region: string, emit: (e: Progre
 
   const picks = await ask(
     Picks,
-    `Startup idea: "${idea}". Market: ${region || "Worldwide"}. ${scope}\nFrom these web search results, pick 5 companies that tried this and shut down (with their own website domain and shutdown year) and 5 companies that succeeded at it. Use your own knowledge to fill gaps. If fewer than 5 companies tried this exact idea, fill the list with the closest real startups that died (same business model, category or customers). Only name real companies; never invent one.\n\n${results}`,
+    `Startup idea: "${idea}". Market: ${region || "Worldwide"}. ${scope}\nFrom these web search results and your own knowledge, list the companies that tried this and shut down (with their own website domain and shutdown year), and the companies that succeeded at it.
+- Shut down: include every real, relevant one you can verify, most relevant first, up to ${maxDead}. If fewer than 3 tried this exact idea, add the closest real startups that died (same business model, category or customers).
+- Succeeded: same rule, up to ${maxWinners}.
+Don't pad the lists: fewer real companies beat more weak matches. Only name real companies; never invent one.\n\n${results}`,
     "low",
     usage,
   );
@@ -203,7 +214,7 @@ Write for busy founders who skim. Keep every field short and concrete:
 - verdict: one punchy sentence (max 18 words) on whether and how this idea can work.
 - summary: 2 short sentences.
 - risk_score: 1-10, how likely a new entrant fails with the obvious approach.
-- top_killers: the 3 most common causes of death across the dead companies, each 1-3 words (e.g. "Unit economics", "Funding dried up", "Competition"), with how many of them it hit.
+- top_killers: the 3-5 most common causes of death across the dead companies, each 1-3 words (e.g. "Unit economics", "Funding dried up", "Competition"), with how many of them it hit.
 - dead[]: killer = the main cause in 1-3 words; one_liner = what happened in max 15 words; raised = total funding like "$86M" ("" if unknown); years like "2019–2022" (use "?" for an unknown year); old_pricing from the archived pages or sources ("unknown" if absent).
 - winners[]: edge = their advantage in 1-3 words; one_liner = why they win in max 15 words.
 - playbook: 5 steps, each a title (max 6 words) and a detail (max 25 words).

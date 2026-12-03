@@ -32,7 +32,7 @@
   --teal: #34d399;
   --rose: #fb7185;
   --amber: #fbbf24;
-  --blue: #60a5fa;
+  --blue: #3b82f6;
   --violet: #a78bfa;
   --shadow: none;
   --grid: rgba(255, 255, 255, .045);
@@ -49,6 +49,7 @@
   --color-muted: var(--muted);
   --color-teal: var(--teal);
   --color-violet: var(--violet);
+  --color-blue: var(--blue);
   --color-rose: var(--rose);
   --color-amber: var(--amber);
   --font-sans: var(--font-geist-sans);

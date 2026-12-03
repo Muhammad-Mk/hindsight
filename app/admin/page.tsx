@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "../ui";
 
-type Tab = "overview" | "users" | "reports" | "payments" | "subscriptions";
+type Tab = "overview" | "users" | "reports" | "payments" | "subscriptions" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "users", label: "Users" },
   { id: "reports", label: "Reports" },
   { id: "payments", label: "Payments" },
   { id: "subscriptions", label: "Subscriptions" },
+  { id: "settings", label: "Settings" },
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- admin rows are rendered as plain tables */
@@ -36,7 +38,35 @@ function Stat({ label, value, sub }: { label: string; value: React.ReactNode; su
   );
 }
 
-const COLUMNS: Record<Exclude<Tab, "overview">, { head: string; cell: (r: Row) => React.ReactNode; right?: boolean }[]> = {
+// Owners come from ADMIN_EMAILS on the server; everyone else can be made an admin here.
+function Access({ r, reload }: { r: Row; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (r.owner) return <Badge tone="teal">Owner</Badge>;
+  async function set(admin: boolean) {
+    if (!confirm(admin ? `Give ${r.email} full admin access?` : `Remove admin access from ${r.email}?`)) return;
+    setBusy(true);
+    const res = await fetch("/api/admin/users", { method: "PATCH", body: JSON.stringify({ id: r.id, admin }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return toast.error("Couldn't change access", { description: j.error });
+    toast.success(admin ? "Admin access granted" : "Admin access removed", { description: r.email });
+    reload();
+  }
+  return (
+    <div className="flex items-center gap-2">
+      {r.isAdmin && <Badge tone="teal">Admin</Badge>}
+      <button
+        disabled={busy}
+        onClick={() => set(!r.isAdmin)}
+        className="rounded-md border border-line px-2 py-0.5 text-xs text-muted transition hover:bg-subtle hover:text-ink disabled:opacity-40"
+      >
+        {r.isAdmin ? "Remove" : "Make admin"}
+      </button>
+    </div>
+  );
+}
+
+const COLUMNS: Record<Exclude<Tab, "overview" | "settings">, { head: string; cell: (r: Row, reload: () => void) => React.ReactNode; right?: boolean }[]> = {
   users: [
     { head: "User", cell: (r) => (<div><p className="text-ink">{r.name ?? "—"}</p><p className="text-xs text-muted">{r.email}</p></div>) },
     { head: "Company", cell: (r) => (<div><p>{r.company ?? "—"}</p><p className="text-xs capitalize text-muted">{r.role ?? ""}</p></div>) },
@@ -45,9 +75,10 @@ const COLUMNS: Record<Exclude<Tab, "overview">, { head: string; cell: (r: Row) =
     { head: "Reports", cell: (r) => r.reports, right: true },
     { head: "Spent", cell: (r) => money(r.spent, "EUR"), right: true },
     { head: "Joined", cell: (r) => when(r.createdAt) },
+    { head: "Access", cell: (r, reload) => <Access r={r} reload={reload} /> },
   ],
   reports: [
-    { head: "Idea", cell: (r) => (<Link href={`/report/${r.id}`} className="text-ink hover:underline">{r.idea}</Link>) },
+    { head: "Idea", cell: (r) => (<Link href={`/report/${r.id}`} title={r.idea} className="block max-w-[22rem] truncate text-ink hover:underline">{r.idea}</Link>) },
     { head: "Market", cell: (r) => r.region },
     { head: "User", cell: (r) => r.email ?? <span className="text-muted">before accounts</span> },
     { head: "Risk", cell: (r) => (r.risk ? `${r.risk}/10` : "—"), right: true },
@@ -56,7 +87,7 @@ const COLUMNS: Record<Exclude<Tab, "overview">, { head: string; cell: (r: Row) =
   ],
   payments: [
     { head: "User", cell: (r) => r.email },
-    { head: "Item", cell: (r) => (r.kind === "pro" ? "Pro subscription" : r.reportId ? <Link href={`/report/${r.reportId}`} className="hover:underline">Report: {r.idea}</Link> : `Report: ${r.idea ?? "deleted"}`) },
+    { head: "Item", cell: (r) => (r.kind === "pro" ? "Pro subscription" : r.reportId ? <Link href={`/report/${r.reportId}`} title={r.idea} className="block max-w-[18rem] truncate hover:underline">Report: {r.idea}</Link> : `Report: ${r.idea ?? "deleted"}`) },
     { head: "Status", cell: (r) => <Badge tone={r.status === "paid" ? "teal" : r.status === "refunded" ? "rose" : "amber"}>{r.status}</Badge> },
     { head: "Amount", cell: (r) => money(r.amount, r.currency), right: true },
     { head: "CREEM checkout", cell: (r) => <span className="font-mono text-xs text-muted">{r.creemCheckoutId ?? "—"}</span> },
@@ -72,10 +103,12 @@ const COLUMNS: Record<Exclude<Tab, "overview">, { head: string; cell: (r: Row) =
   ],
 };
 
-function Table({ tab }: { tab: Exclude<Tab, "overview"> }) {
+function Table({ tab }: { tab: Exclude<Tab, "overview" | "settings"> }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<{ rows: Row[]; more: boolean } | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const reload = () => setNonce((n) => n + 1);
 
   useEffect(() => {
     let stop = false;
@@ -87,7 +120,7 @@ function Table({ tab }: { tab: Exclude<Tab, "overview"> }) {
       stop = true;
       clearTimeout(t);
     };
-  }, [tab, q, page]);
+  }, [tab, q, page, nonce]);
 
   const cols = COLUMNS[tab];
   return (
@@ -128,10 +161,10 @@ function Table({ tab }: { tab: Exclude<Tab, "overview"> }) {
               </tr>
             ) : (
               data.rows.map((r) => (
-                <tr key={r.id} className="align-top transition hover:bg-subtle">
+                <tr key={r.id} className="transition hover:bg-subtle">
                   {cols.map((c) => (
-                    <td key={c.head} className={`px-4 py-3 ${c.right ? "text-right tabular-nums" : ""}`}>
-                      {c.cell(r)}
+                    <td key={c.head} className={`whitespace-nowrap px-4 py-3 ${c.right ? "text-right tabular-nums" : ""}`}>
+                      {c.cell(r, reload)}
                     </td>
                   ))}
                 </tr>
@@ -204,6 +237,61 @@ function Overview({ go }: { go: (t: Tab) => void }) {
   );
 }
 
+// Research depth for new reports. Existing reports keep what they had.
+function Settings() {
+  const [v, setV] = useState<{ maxDead: number; maxWinners: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    fetch("/api/admin/settings").then(async (r) => r.ok && setV(await r.json()));
+  }, []);
+  if (!v) return <div className="mt-6 h-40 animate-pulse rounded-xl bg-subtle" />;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    const r = await fetch("/api/admin/settings", { method: "PUT", body: JSON.stringify(v) });
+    const j = await r.json().catch(() => ({}));
+    setSaving(false);
+    if (r.ok) toast.success("Settings saved", { description: "New reports use these limits." });
+    else toast.error("Couldn't save", { description: j.error });
+  }
+
+  const field = (key: "maxDead" | "maxWinners", label: string, hint: string) => (
+    <label className="flex items-center justify-between gap-6 py-4">
+      <span>
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-xs text-muted">{hint}</span>
+      </span>
+      <input
+        type="number"
+        min={3}
+        max={15}
+        required
+        value={v[key]}
+        onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })}
+        className="w-20 rounded-lg border border-line bg-surface px-3 py-2 text-right text-sm tabular-nums outline-none focus:border-line-strong focus:ring-4 focus:ring-ink/5"
+      />
+    </label>
+  );
+
+  return (
+    <form onSubmit={save} className="glass mt-6 max-w-2xl p-6">
+      <h2 className="text-lg font-semibold tracking-tight">Research depth</h2>
+      <p className="mt-1 text-sm text-muted">
+        The most companies a report may include. Reports list every real match up to this number, and fewer when fewer exist. Higher limits make
+        reports slower and cost more per run.
+      </p>
+      <div className="mt-4 divide-y divide-line border-y border-line">
+        {field("maxDead", "Shut-down companies", "3 to 15, default 5")}
+        {field("maxWinners", "Winning companies", "3 to 15, default 5")}
+      </div>
+      <button disabled={saving} className="btn-primary mt-5 rounded-lg px-4 py-2 text-sm">
+        {saving ? "Saving…" : "Save settings"}
+      </button>
+    </form>
+  );
+}
+
 export default function Admin() {
   const [tab, setTab] = useState<Tab>("overview");
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -237,7 +325,7 @@ export default function Admin() {
           </button>
         ))}
       </nav>
-      {allowed && (tab === "overview" ? <Overview go={setTab} /> : <Table key={tab} tab={tab} />)}
+      {allowed && (tab === "overview" ? <Overview go={setTab} /> : tab === "settings" ? <Settings /> : <Table key={tab} tab={tab} />)}
     </AppShell>
   );
 }

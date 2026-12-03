@@ -1,7 +1,9 @@
 import path from "node:path";
+import QRCode from "qrcode";
 import {
   Document,
   Font,
+  Image,
   Link,
   Page,
   renderToBuffer,
@@ -254,7 +256,7 @@ function Points({ items, numbered }: { items: Point[]; numbered: boolean }) {
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: RouteContext<"/api/report/[id]/pdf">,
 ) {
   const session = await auth();
@@ -277,7 +279,10 @@ export async function GET(
     year: "numeric",
   });
   const level = risk(r.risk_score);
-  const maxKiller = Math.max(1, ...r.top_killers.map((k) => k.count));
+  // QR code to the live report, so a printed or shared PDF opens the full interactive version.
+  const reportUrl = `${process.env.AUTH_URL ?? new URL(req.url).origin}/report/${rec.id}`;
+  const qr = await QRCode.toDataURL(reportUrl, { margin: 0, width: 240, errorCorrectionLevel: "M" });
+  const maxKiller = Math.max(1, r.dead.length, ...r.top_killers.map((k) => k.count));
 
   // Number every unique source once; claims point to them as [n].
   const refs = new Map<string, number>();
@@ -294,12 +299,21 @@ export async function GET(
           <Text style={s.brand}>HINDSIGHT</Text>
           <Text style={s.brandNote}>Pre-mortem report</Text>
         </View>
-        <Text style={[s.title, { fontFamily: serif(rec.idea) }]}>
-          {rec.idea}
-        </Text>
-        <Text style={s.meta}>
-          Market: {market} · Generated {date}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 18 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.title, { fontFamily: serif(rec.idea) }]}>
+              {rec.idea}
+            </Text>
+            <Text style={s.meta}>
+              Market: {market} · Generated {date}
+            </Text>
+          </View>
+          <Link src={reportUrl} style={{ alignItems: "center", textDecoration: "none" }}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+            <Image src={qr} style={{ width: 58, height: 58 }} />
+            <Text style={{ fontSize: 6.5, color: muted, marginTop: 4 }}>Scan for the live report</Text>
+          </Link>
+        </View>
 
         {!!r.verdict && (
           <View style={s.verdict} wrap={false}>
@@ -499,7 +513,7 @@ export async function GET(
         ))}
 
         <View style={s.footer} fixed>
-          <Text>Hindsight · {rec.idea}</Text>
+          <Text>Hindsight · {rec.idea.length > 70 ? `${rec.idea.slice(0, 70)}…` : rec.idea}</Text>
           <Text
             render={({ pageNumber, totalPages }) =>
               `page ${pageNumber} / ${totalPages}`

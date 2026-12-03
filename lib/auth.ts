@@ -32,7 +32,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   callbacks: {
-    session: ({ session, user }) => ({ ...session, user: { ...session.user, id: user.id, isAdmin: isAdminEmail(user.email) } }),
+    // With database sessions both arguments are full rows (session token, password hash...). This object is sent
+    // to the browser, so list exactly what the client may see.
+    session: ({ session, user }) => ({
+      expires: session.expires,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+        isAdmin: isAdminEmail(user.email) || (user as { isAdmin?: boolean }).isAdmin === true,
+      },
+    }),
   },
 });
 
@@ -42,8 +53,8 @@ declare module "next-auth" {
   }
 }
 
-// Admins are listed in the server's ADMIN_EMAILS (comma-separated), never stored in the database,
-// so nothing a user can do in the app makes them an admin.
+// Owners are listed in the server's ADMIN_EMAILS (comma-separated) and are always admins.
+// Other admins are granted by an admin in the admin panel (user.isAdmin); users can't change it themselves.
 export function isAdminEmail(email: string | null | undefined) {
   const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return !!email && admins.includes(email.toLowerCase());

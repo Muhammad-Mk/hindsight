@@ -30,13 +30,16 @@ export function Reveal({
   );
 }
 
-const STAGES = [
-  "Searching the web with Keenable",
-  "Identifying who died and who won",
-  "Digging up their old websites",
-  "Writing your pre-mortem with Claude",
-];
-const BAR = ["12%", "34%", "52%", "95%"];
+const STAGES = ["Searching the web", "Finding who died and who won", "Digging up old websites", "Writing your pre-mortem"];
+const BAR = ["10%", "32%", "52%", "95%"];
+
+const host = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
 
 export type Company = { name: string; domain: string };
 export type Live = {
@@ -76,136 +79,135 @@ export function Favicon({
   );
 }
 
-// Real progress streamed from the server, with a clock and a rotating feed of what was found.
-export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
+function StepIcon({ state }: { state: "done" | "now" | "todo" }) {
+  if (state === "done")
+    return (
+      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-teal/15">
+        <Check className="size-3 text-teal" />
+      </span>
+    );
+  if (state === "now") return <span className="toast-spinner m-[3px] shrink-0" />;
+  return <span className="m-[3px] size-3.5 shrink-0 rounded-full border-2 border-line-strong" />;
+}
+
+function CompanyList({ title, items, tone, note, waiting }: { title: string; items: Company[]; tone: string; note: (c: Company) => string; waiting: boolean }) {
+  return (
+    <div>
+      <p className="flex items-center justify-between text-xs font-medium text-muted">
+        {title}
+        <span className="tabular-nums">{items.length || ""}</span>
+      </p>
+      <ul className="mt-2 space-y-1">
+        {items.length === 0 &&
+          (waiting ? [0, 1, 2].map((k) => <li key={k} className="h-7 animate-pulse rounded-md bg-subtle" />) : <li className="text-sm text-muted">None found</li>)}
+        {items.map((c, i) => (
+          <li key={c.name} className="pop flex items-center gap-2 rounded-md px-1 py-1 text-sm" style={{ "--d": `${i * 0.08}s` } as CSSProperties}>
+            <Favicon domain={c.domain} size={16} />
+            <span className="min-w-0 flex-1 truncate">{c.name}</span>
+            <span className={`shrink-0 text-xs ${tone}`}>{note(c)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Real progress streamed from the server: steps, a clock, the sources being read and the companies found.
+export function LiveProgress({ idea, region, live }: { idea: string; region: string; live: Live }) {
   const [secs, setSecs] = useState(0);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const a = setInterval(() => setSecs((n) => n + 1), 1000);
-    const b = setInterval(() => setTick((n) => n + 1), 2800);
+    const b = setInterval(() => setTick((n) => n + 1), 2200);
     return () => {
       clearInterval(a);
       clearInterval(b);
     };
   }, []);
 
-  const feed =
-    live.stage >= 3
-      ? [
-          ...live.dead.map((d) => `Why did ${d.name} die?`),
-          ...live.winners.map((w) => `What did ${w.name} get right?`),
-          ...live.sources.map((x) => x.title),
-        ]
-      : live.sources.map((x) => x.title);
-  const line = feed.length
-    ? feed[tick % feed.length]
-    : "Asking the web who tried this before…";
+  const { stage, sources, dead, winners, archives } = live;
+  const checked = Object.keys(archives).length;
+  const detail = [
+    sources.length ? `${sources.length} sources found` : "Looking for everyone who tried this",
+    dead.length + winners.length ? `${dead.length} shut down · ${winners.length} still winning` : "Reading the sources",
+    stage >= 2 ? `${checked} of ${dead.length} old sites checked` : "Archived homepages and prices",
+    stage === 3 ? "Usually 40–60 seconds" : "Sourced verdict, playbook and pricing",
+  ];
+  // Show four sources at a time, scrolling through everything that was read.
+  const shown = sources.length ? Array.from({ length: Math.min(4, sources.length) }, (_, i) => sources[(tick + i) % sources.length]) : [];
 
   return (
-    <div className="glass p-5 sm:p-6" role="status" aria-live="polite">
-      <div className="flex items-start justify-between gap-4">
+    <div className="glass overflow-hidden text-left" role="status" aria-live="polite">
+      <div className="flex items-start justify-between gap-6 p-5 sm:p-6">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted">
-            Researching
+          <p className="flex items-center gap-2 text-xs font-medium text-muted">
+            <span className="pulse-dot size-2 rounded-full bg-blue" /> Researching · {region}
           </p>
-          <p className="mt-1 truncate text-xl font-semibold tracking-tight">
+          <p className="mt-1.5 truncate text-lg font-semibold tracking-tight" title={idea}>
             {idea}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="font-mono text-2xl tabular-nums tracking-tight">
+          <p className="font-mono text-xl tabular-nums">
             {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
           </p>
-          <p className="text-[11px] text-muted">usually about 1:20</p>
+          <p className="text-xs text-muted">usually about 1:20</p>
+        </div>
+      </div>
+      <div className="h-0.5 bg-subtle">
+        <div className="h-full bg-blue transition-[width] ease-out" style={{ width: BAR[stage], transitionDuration: stage === 3 ? "70s" : "1s" }} />
+      </div>
+
+      <div className="grid md:grid-cols-[16rem_1fr]">
+        <ol className="space-y-5 border-b border-line p-5 sm:p-6 md:border-b-0 md:border-r">
+          {STAGES.map((label, i) => (
+            <li key={label} className="flex gap-3">
+              <StepIcon state={i < stage ? "done" : i === stage ? "now" : "todo"} />
+              <div className={`min-w-0 ${i > stage ? "opacity-50" : ""}`}>
+                <p className="text-sm font-medium leading-5">{label}</p>
+                <p className="mt-0.5 text-xs text-muted">{detail[i]}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="min-w-0 p-5 sm:p-6">
+          <p className="text-xs font-medium text-muted">{sources.length ? "Reading" : "Searching the web…"}</p>
+          <ul className="mt-2 space-y-1">
+            {shown.length === 0 && [0, 1, 2, 3].map((k) => <li key={k} className="h-7 animate-pulse rounded-md bg-subtle" />)}
+            {shown.map((x) => (
+              <li key={x.url} className="ticker flex items-center gap-2 rounded-md px-1 py-1 text-sm">
+                <Favicon domain={host(x.url)} size={16} />
+                <span className="min-w-0 flex-1 truncate">{x.title}</span>
+                <span className="hidden shrink-0 text-xs text-muted sm:inline">{host(x.url)}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 grid gap-6 border-t border-line pt-5 sm:grid-cols-2">
+            <CompanyList
+              title="Shut down"
+              items={dead}
+              tone="text-muted"
+              waiting={stage < 2}
+              note={(c) => (c.name in archives ? (archives[c.name] ? "archive found" : "no archive") : "")}
+            />
+            <CompanyList title="Still winning" items={winners} tone="text-teal" waiting={stage < 2} note={() => "winning"} />
+          </div>
         </div>
       </div>
 
-      <div className="mt-4 h-1 overflow-hidden rounded-full bg-subtle">
-        <div
-          className="h-full rounded-full bg-ink transition-[width] ease-out"
-          style={{
-            width: BAR[live.stage],
-            transitionDuration: live.stage === 3 ? "70s" : "1s",
-          }}
-        />
-      </div>
-
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-        {STAGES.map((label, i) => (
-          <li
-            key={label}
-            className={`flex items-center gap-2.5 text-[13px] transition-opacity ${i > live.stage ? "opacity-35" : ""}`}
-          >
-            {i < live.stage ? (
-              <Check />
-            ) : (
-              <span
-                className={`mx-[3px] size-2.5 shrink-0 rounded-full ${i === live.stage ? "pulse-dot bg-teal" : "bg-line-strong"}`}
-              />
-            )}
-            <span className={i === live.stage ? "text-ink" : "text-muted"}>
-              {label}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-5 rounded-lg border border-line bg-subtle px-4 py-3">
-        <p className="text-xs font-medium text-muted">
-          {live.sources.length
-            ? `${live.sources.length} sources read`
-            : "Live feed"}
-        </p>
-        <p
-          key={line}
-          className="ticker mt-1.5 line-clamp-2 min-h-10 text-sm text-ink/85"
-        >
-          {line}
-        </p>
-      </div>
-
-      {(live.dead.length > 0 || live.winners.length > 0) && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {live.dead.map((d, i) => (
-            <span
-              key={d.name}
-              className="pop flex items-center gap-2 rounded-md border border-line bg-surface py-1 pl-1.5 pr-3 text-xs"
-              style={{ "--d": `${i * 0.12}s` } as CSSProperties}
-            >
-              <Favicon domain={d.domain} size={16} />
-              <span className="text-ink/90">{d.name}</span>
-              <span className="text-rose">
-                {d.name in live.archives
-                  ? live.archives[d.name]
-                    ? "· archive found"
-                    : "· no archive"
-                  : "· died"}
-              </span>
-            </span>
-          ))}
-          {live.winners.map((w, i) => (
-            <span
-              key={w.name}
-              className="pop flex items-center gap-2 rounded-md border border-line bg-surface py-1 pl-1.5 pr-3 text-xs"
-              style={
-                { "--d": `${(live.dead.length + i) * 0.12}s` } as CSSProperties
-              }
-            >
-              <Favicon domain={w.domain} size={16} />
-              <span className="text-ink/90">{w.name}</span>
-              <span className="text-teal">· winning</span>
-            </span>
-          ))}
-        </div>
-      )}
+      <p className="border-t border-line bg-subtle px-5 py-3 text-xs text-muted sm:px-6">
+        Keep this tab open. When it&apos;s ready the report opens here and is saved under Reports.
+      </p>
     </div>
   );
 }
 
-export function Check({ className = "text-teal" }: { className?: string }) {
+export function Check({ className = "size-4 text-teal" }: { className?: string }) {
   return (
     <svg
-      className={`size-4 shrink-0 ${className}`}
+      className={`shrink-0 ${className}`}
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
@@ -336,7 +338,7 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
         </svg>
       </button>
       {open && (
-        <div className="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-lg border border-line bg-surface p-1 text-left shadow-lg">
+        <div className="absolute left-0 top-full z-50 mt-2 w-64 rounded-lg border border-line bg-surface p-1 text-left shadow-lg">
           <input
             autoFocus
             value={q}

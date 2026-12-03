@@ -17,6 +17,7 @@ export const users = pgTable("user", {
   country: text("country"),
   creemCustomerId: text("creemCustomerId"),
   passwordHash: text("passwordHash"), // only for email + password accounts (scrypt)
+  isAdmin: boolean("isAdmin").notNull().default(false), // granted by an admin; ADMIN_EMAILS owners are always admins
   createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -130,3 +131,11 @@ export const rateLimits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );
+
+// ---- App-wide settings that admins change at runtime (one JSON value per key) ----
+
+export const appSettings = pgTable("app_setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updatedAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+});

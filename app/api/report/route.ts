@@ -1,3 +1,4 @@
+import { getResearchSettings } from "@/lib/settings";
 import { z } from "zod";
 import { auth, unauthorized } from "@/lib/auth";
 import { sendReportReady } from "@/lib/email";
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
         }
       };
       try {
-        const { report, snapshots, usage } = await buildReport(idea, region, send);
+        const { report, snapshots, usage } = await buildReport(idea, region, send, await getResearchSettings());
         const id = await createReport(userId, idea, region, report, snapshots, usage);
         send({ type: "done", id });
         if (left && email) await sendReportReady(email, idea, id);
