@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/report/[
   const [unlocked, pro] = await Promise.all([reportUnlocked(row, userId), userId ? activeSubscription(userId) : null]);
   const paid = unlocked || admin;
   const report = normalize(row.report);
-  const { verdict, summary, risk_score, top_killers, dead, winners } = report;
+  const { title, verdict, summary, risk_score, top_killers, dead, winners } = report;
   return Response.json({
     id: row.id,
     idea: row.idea,
@@ -25,7 +25,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/report/[
     paid,
     pro: !!pro,
     snapshots: row.snapshots,
-    report: paid ? report : { verdict, summary, risk_score, top_killers, dead, winners },
+    report: paid ? report : { title, verdict, summary, risk_score, top_killers, dead, winners },
   });
 }
 
