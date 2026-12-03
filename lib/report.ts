@@ -12,16 +12,37 @@ const Picks = z.object({
 
 const Claim = z.object({ text: z.string(), source_url: z.string(), confidence: z.enum(["confirmed", "inferred"]) });
 
+const Point = z.object({ title: z.string(), detail: z.string() });
+
 const ReportSchema = z.object({
+  verdict: z.string(),
   summary: z.string(),
+  risk_score: z.number().int(),
+  top_killers: z.array(z.object({ cause: z.string(), count: z.number().int() })),
   dead: z.array(
-    z.object({ name: z.string(), domain: z.string(), years: z.string(), old_pricing: z.string(), cause_of_death: z.array(Claim) }),
+    z.object({
+      name: z.string(),
+      domain: z.string(),
+      years: z.string(),
+      raised: z.string(),
+      killer: z.string(),
+      one_liner: z.string(),
+      old_pricing: z.string(),
+      cause_of_death: z.array(Claim),
+    }),
   ),
   winners: z.array(
-    z.object({ name: z.string(), domain: z.string(), pricing_today: z.string(), what_they_did_differently: z.array(Claim) }),
+    z.object({
+      name: z.string(),
+      domain: z.string(),
+      edge: z.string(),
+      one_liner: z.string(),
+      pricing_today: z.string(),
+      what_they_did_differently: z.array(Claim),
+    }),
   ),
-  playbook: z.array(z.string()),
-  beat_the_winners: z.array(z.string()),
+  playbook: z.array(Point),
+  beat_the_winners: z.array(Point),
   suggested_pricing: z.object({
     product_name: z.string(),
     price_eur: z.number(),
@@ -31,6 +52,42 @@ const ReportSchema = z.object({
 });
 
 export type Report = z.infer<typeof ReportSchema>;
+
+// Reports saved before the redesign have plain strings and no headline fields; fill the gaps.
+export function normalize(r: Report): Report {
+  const point = (p: Report["playbook"][number] | string) => (typeof p === "string" ? { title: p, detail: "" } : p);
+  return {
+    ...r,
+    verdict: r.verdict ?? "",
+    risk_score: r.risk_score ?? 0,
+    top_killers: r.top_killers ?? [],
+    dead: r.dead.map((d) => ({ ...d, raised: d.raised ?? "", killer: d.killer ?? "", one_liner: d.one_liner ?? "" })),
+    winners: r.winners.map((w) => ({ ...w, edge: w.edge ?? "", one_liner: w.one_liner ?? "" })),
+    playbook: (r.playbook ?? []).map(point),
+    beat_the_winners: (r.beat_the_winners ?? []).map(point),
+  };
+}
+
+// Before researching: does this idea name one clear market, or several? (e.g. "ResQ" is a roadside
+// repair app, a restaurant maintenance tool and an insurance product.)
+const ClarifySchema = z.object({
+  ambiguous: z.boolean(),
+  options: z.array(z.object({ title: z.string(), description: z.string(), query: z.string() })),
+});
+export type Clarify = z.infer<typeof ClarifySchema>;
+
+export async function clarify(idea: string): Promise<Clarify> {
+  const results = await search(idea, 8).catch(() => []);
+  return ask(
+    ClarifySchema,
+    `A founder typed this startup idea: "${idea}".
+Web results for it:
+${fmt(results)}
+
+Could this mean clearly different markets or business categories (different customers or products)? If yes, set ambiguous=true and give 2-4 options. Each option has a short title (2-5 words), a one-line description, and "query": a precise rewrite of the idea for that market. If the idea is already clear, set ambiguous=false and return one option with the cleaned-up query.`,
+    "low",
+  );
+}
 export type Snapshot = { company: string; url: string; as_of: string; title?: string; excerpt: string };
 
 // Live progress events streamed to the browser while a report is built.
@@ -78,13 +135,15 @@ async function snapshotOf(company: string, domain: string, shutdownYear: number)
   }
 }
 
-export async function buildReport(idea: string, emit: (e: Progress) => void = () => {}) {
+export async function buildReport(idea: string, region: string, emit: (e: Progress) => void = () => {}) {
+  const where = region && region !== "Worldwide" ? ` ${region}` : "";
+  const scope = where ? `Focus on companies that operated in ${region}; fill gaps with the closest international examples.` : "Look worldwide.";
   emit({ type: "stage", stage: "search" });
   const [dead, postmortems, winners, rivals] = await Promise.all([
-    search(`${idea} startup shut down`, 10),
-    search(`${idea} startup post-mortem why it failed`, 10),
-    search(`${idea} market leader company pricing`, 10),
-    search(`${idea} top startups competitors alternatives`, 10),
+    search(`${idea}${where} startup shut down`, 10),
+    search(`${idea}${where} startup post-mortem why it failed`, 10),
+    search(`${idea}${where} market leader company pricing`, 10),
+    search(`${idea}${where} top startups competitors alternatives`, 10),
   ]);
   const seen = new Set<string>();
   const sources = [...dead, ...postmortems, ...winners, ...rivals].filter((r) => !seen.has(r.url) && seen.add(r.url));
@@ -94,7 +153,7 @@ export async function buildReport(idea: string, emit: (e: Progress) => void = ()
 
   const picks = await ask(
     Picks,
-    `Startup idea: "${idea}".\nFrom these web search results, pick 5 companies that tried this and shut down (with their own website domain and shutdown year) and 5 companies that succeeded at it. Use your own knowledge to fill gaps. If fewer than 5 companies tried this exact idea, fill the list with the closest real startups that died (same business model, category or customers). Only name real companies; never invent one.\n\n${results}`,
+    `Startup idea: "${idea}". Market: ${region || "Worldwide"}. ${scope}\nFrom these web search results, pick 5 companies that tried this and shut down (with their own website domain and shutdown year) and 5 companies that succeeded at it. Use your own knowledge to fill gaps. If fewer than 5 companies tried this exact idea, fill the list with the closest real startups that died (same business model, category or customers). Only name real companies; never invent one.\n\n${results}`,
     "low",
   );
   emit({ type: "companies", dead: picks.dead, winners: picks.winners });
@@ -118,6 +177,7 @@ export async function buildReport(idea: string, emit: (e: Progress) => void = ()
     `You write "Hindsight" reports: before a founder builds a startup, show who died trying it, who won, and how to do better.
 
 Startup idea: "${idea}"
+Market: ${region || "Worldwide"}. ${scope}
 
 Web search results:
 ${results}
@@ -129,7 +189,18 @@ Winners' websites today:
 ${winnerPages.map((p) => `## ${p.url}\n${(p.content ?? "").slice(0, 3000)}`).join("\n\n") || "(none available)"}
 
 Write the report. Dead companies: ${picks.dead.map((d) => `${d.name} (${d.domain})`).join(", ")}. Winners: ${picks.winners.map((w) => `${w.name} (${w.domain})`).join(", ")}. Use these domains.
-Every claim needs a source_url taken from the material above, and confidence "confirmed" only if a source states it, otherwise "inferred". Give each company 2-4 claims. "years" is short, like "2019–2022" (use "?" for an unknown year). Old pricing comes from the archived pages or sources ("unknown" if absent). The playbook is 5 concrete steps; beat_the_winners lists gaps today's winners leave open; suggested_pricing is what this founder should charge.`,
+Every claim needs a source_url taken from the material above, and confidence "confirmed" only if a source states it, otherwise "inferred". Give each company 2-4 claims, each one short sentence.
+
+Write for busy founders who skim. Keep every field short and concrete:
+- verdict: one punchy sentence (max 18 words) on whether and how this idea can work.
+- summary: 2 short sentences.
+- risk_score: 1-10, how likely a new entrant fails with the obvious approach.
+- top_killers: the 3 most common causes of death across the dead companies, each 1-3 words (e.g. "Unit economics", "Funding dried up", "Competition"), with how many of them it hit.
+- dead[]: killer = the main cause in 1-3 words; one_liner = what happened in max 15 words; raised = total funding like "$86M" ("" if unknown); years like "2019–2022" (use "?" for an unknown year); old_pricing from the archived pages or sources ("unknown" if absent).
+- winners[]: edge = their advantage in 1-3 words; one_liner = why they win in max 15 words.
+- playbook: 5 steps, each a title (max 6 words) and a detail (max 25 words).
+- beat_the_winners: 3-5 gaps today's winners leave open, each a title (max 6 words) and a detail (max 25 words).
+- suggested_pricing: what this founder should charge, with a 1-2 sentence why.`,
     "medium",
   );
 

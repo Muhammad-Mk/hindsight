@@ -1,3 +1,4 @@
+import { normalize } from "@/lib/report";
 import { isPro, load } from "@/lib/store";
 
 // Unpaid reports show every company; the playbook, open gaps and pricing stay locked
@@ -6,8 +7,9 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/report/[
   const rec = await load((await params).id);
   if (!rec) return Response.json({ error: "Report not found" }, { status: 404 });
   const pro = await isPro();
-  if (rec.paid || pro) return Response.json({ ...rec, paid: true, pro });
+  const report = normalize(rec.report);
+  if (rec.paid || pro) return Response.json({ ...rec, report, paid: true, pro });
 
-  const { summary, dead, winners } = rec.report;
-  return Response.json({ ...rec, pro, report: { summary, dead, winners } });
+  const { verdict, summary, risk_score, top_killers, dead, winners } = report;
+  return Response.json({ ...rec, pro, report: { verdict, summary, risk_score, top_killers, dead, winners } });
 }

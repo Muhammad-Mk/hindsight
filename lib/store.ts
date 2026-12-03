@@ -19,7 +19,7 @@ async function write(name: string, data: unknown) {
   await writeFile(`${DIR}/${name}.json`, JSON.stringify(data, null, 2));
 }
 
-export type Rec = { id: string; idea: string; createdAt: string; paid: boolean; report: Report; snapshots: Snapshot[] };
+export type Rec = { id: string; idea: string; region?: string; createdAt: string; paid: boolean; report: Report; snapshots: Snapshot[] };
 
 export const save = (rec: Rec) => write(rec.id, rec);
 export const load = async (id: string) => (validId(id) ? read<Rec>(id) : null);

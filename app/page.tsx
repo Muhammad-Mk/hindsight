@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
-import type { Progress } from "@/lib/report";
+import type { Clarify, Progress } from "@/lib/report";
 import { activateProFromUrl, Aurora, emptyLive, Graveyard, LiveProgress, Logo, Reveal, startCheckout, Tilt, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
+const COUNTRIES = ["Finland", "Sweden", "Norway", "Denmark", "Estonia", "Germany", "France", "Netherlands", "Spain", "Italy", "United Kingdom", "Ireland", "Poland", "United States", "Canada", "India", "Pakistan", "United Arab Emirates", "Saudi Arabia", "Singapore", "Australia", "Brazil", "Nigeria", "Japan"];
 
 const STEPS = [
   {
@@ -35,6 +36,26 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<Live>(emptyLive);
   const [pro, setPro] = useState(false);
+  const [scope, setScope] = useState<"world" | "country">("world");
+  const [country, setCountry] = useState("");
+  const [phase, setPhase] = useState<"input" | "clarifying" | "choose">("input");
+  const [options, setOptions] = useState<Clarify["options"]>([]);
+  const region = scope === "country" && country.trim() ? country.trim() : "Worldwide";
+
+  // Step 1: if the idea could mean several markets (e.g. "ResQ"), let the user pick one first.
+  async function check(text: string) {
+    if (text.trim().length < 3) return;
+    setPhase("clarifying");
+    const res = await fetch("/api/clarify", { method: "POST", body: JSON.stringify({ idea: text }) }).catch(() => null);
+    const c: Clarify | null = await res?.json().catch(() => null);
+    if (c?.ambiguous && c.options.length > 1) {
+      setOptions(c.options);
+      setPhase("choose");
+    } else {
+      setPhase("input");
+      run(text);
+    }
+  }
 
   useEffect(() => {
     activateProFromUrl()
@@ -50,7 +71,7 @@ export default function Home() {
     setIdea(text);
     setLive(emptyLive);
     try {
-      const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text }) });
+      const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text, region }) });
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? `Request failed (${res.status})`);
 
       // The server streams one JSON progress event per line.
@@ -129,14 +150,14 @@ export default function Home() {
 
           <Reveal delay={0.3}>
             {busy ? (
-              <LiveProgress idea={idea} live={live} />
+              <LiveProgress idea={region === "Worldwide" ? idea : `${idea} · ${region}`} live={live} />
             ) : (
               <div className="flex flex-col gap-4">
                 <form
                   className="glow-ring"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    run(idea);
+                    check(idea);
                   }}
                 >
                   <div className="flex items-center gap-2 rounded-full bg-[#070b14] p-1.5 pl-5">
@@ -147,11 +168,81 @@ export default function Home() {
                       onChange={(e) => setIdea(e.target.value)}
                       aria-label="Startup idea"
                     />
-                    <button className="btn-primary shrink-0 rounded-full px-5 py-2.5 text-sm" disabled={idea.trim().length < 3}>
-                      Check my idea
+                    <button className="btn-primary shrink-0 rounded-full px-5 py-2.5 text-sm" disabled={idea.trim().length < 3 || phase !== "input"}>
+                      {phase === "clarifying" ? "Understanding…" : "Check my idea"}
                     </button>
                   </div>
                 </form>
+
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-muted">Market:</span>
+                  <div className="glass flex rounded-full p-0.5">
+                    {(["world", "country"] as const).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setScope(k)}
+                        className={`rounded-full px-3 py-1 transition ${scope === k ? "bg-teal/15 text-teal" : "text-muted hover:text-ink"}`}
+                      >
+                        {k === "world" ? "Worldwide" : "A specific country"}
+                      </button>
+                    ))}
+                  </div>
+                  {scope === "country" && (
+                    <>
+                      <input
+                        list="countries"
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        placeholder="e.g. Finland"
+                        aria-label="Country"
+                        className="glass w-40 rounded-full px-3 py-1 outline-none placeholder:text-muted/60 focus:border-teal/50"
+                      />
+                      <datalist id="countries">
+                        {COUNTRIES.map((c) => (
+                          <option key={c} value={c} />
+                        ))}
+                      </datalist>
+                    </>
+                  )}
+                </div>
+
+                {phase === "choose" && (
+                  <div className="glass reveal p-5">
+                    <p className="font-serif text-2xl">Which market do you mean?</p>
+                    <p className="mt-1 text-sm text-muted">&ldquo;{idea}&rdquo; could mean different businesses. Pick one so we research the right companies.</p>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      {options.map((o) => (
+                        <button
+                          key={o.title}
+                          onClick={() => {
+                            setPhase("input");
+                            run(o.query);
+                          }}
+                          className="rounded-xl border border-white/10 bg-white/[.03] p-3 text-left transition hover:border-teal/50 hover:bg-teal/5"
+                        >
+                          <p className="font-medium text-ink">{o.title}</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-muted">{o.description}</p>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex gap-4 text-xs">
+                      <button
+                        className="text-muted underline-offset-2 hover:text-ink hover:underline"
+                        onClick={() => {
+                          setPhase("input");
+                          run(idea);
+                        }}
+                      >
+                        Research it exactly as typed
+                      </button>
+                      <button className="text-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => setPhase("input")}>
+                        Edit my idea
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="text-muted">Try:</span>
                   {EXAMPLES.map((ex) => (

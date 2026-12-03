@@ -3,7 +3,7 @@ import { save } from "@/lib/store";
 
 // Streams newline-delimited JSON progress events, ending with "done" (report id) or "error".
 export async function POST(req: Request) {
-  const { idea } = await req.json().catch(() => ({}));
+  const { idea, region } = await req.json().catch(() => ({}));
   if (typeof idea !== "string" || idea.trim().length < 3 || idea.length > 200)
     return Response.json({ error: "Describe the idea in 3-200 characters." }, { status: 400 });
 
@@ -11,6 +11,7 @@ export async function POST(req: Request) {
   if (missing.length) return Response.json({ error: `Server setup: ${missing.join(" and ")} not set` }, { status: 500 });
 
   const text = idea.trim();
+  const market = typeof region === "string" && region.trim() ? region.trim().slice(0, 60) : "Worldwide";
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -22,8 +23,8 @@ export async function POST(req: Request) {
       };
       try {
         const id = crypto.randomUUID();
-        const { report, snapshots } = await buildReport(text, send);
-        await save({ id, idea: text, createdAt: new Date().toISOString(), paid: false, report, snapshots });
+        const { report, snapshots } = await buildReport(text, market, send);
+        await save({ id, idea: text, region: market, createdAt: new Date().toISOString(), paid: false, report, snapshots });
         send({ type: "done", id });
       } catch (e) {
         console.error(e);
