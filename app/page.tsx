@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type PointerEvent } from "react";
 import { toast } from "sonner";
-import { Aurora, Graveyard, Loader, Logo, Reveal, Tilt } from "./ui";
+import type { Progress } from "@/lib/report";
+import { Aurora, emptyLive, Graveyard, LiveProgress, Logo, Reveal, Tilt, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
 
@@ -32,16 +33,42 @@ export default function Home() {
   const router = useRouter();
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<Live>(emptyLive);
 
   async function run(text: string) {
     if (text.trim().length < 3) return;
     setBusy(true);
+    setIdea(text);
+    setLive(emptyLive);
     try {
       const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
-      toast.success("Your pre-mortem is ready", { description: text });
-      router.push(`/report/${data.id}`);
+      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? `Request failed (${res.status})`);
+
+      // The server streams one JSON progress event per line.
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error("The connection closed before the report was ready");
+        buffer += value;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines.filter(Boolean)) {
+          const e = JSON.parse(line) as Progress;
+          if (e.type === "error") throw new Error(e.message);
+          if (e.type === "done") {
+            toast.success("Your pre-mortem is ready", { description: text });
+            return router.push(`/report/${e.id}`);
+          }
+          setLive((l) => {
+            if (e.type === "stage") return { ...l, stage: ["search", "pick", "archive", "write"].indexOf(e.stage) };
+            if (e.type === "sources") return { ...l, sources: e.items };
+            if (e.type === "companies") return { ...l, dead: e.dead, winners: e.winners };
+            if (e.type === "archive") return { ...l, archives: { ...l.archives, [e.company]: e.found } };
+            return l;
+          });
+        }
+      }
     } catch (e) {
       toast.error("Couldn't build the report", { description: (e as Error).message });
       setBusy(false);
@@ -84,7 +111,7 @@ export default function Home() {
 
           <Reveal delay={0.3}>
             {busy ? (
-              <Loader />
+              <LiveProgress idea={idea} live={live} />
             ) : (
               <div className="flex flex-col gap-4">
                 <form

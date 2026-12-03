@@ -11,6 +11,6 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/report/[
     ...rec,
     snapshots: snapshots.slice(0, 1),
     report: { summary: report.summary, dead: report.dead.slice(0, 1), winners: report.winners.slice(0, 1) },
-    locked: { dead: report.dead.length - 1, winners: report.winners.length - 1 },
+    locked: { dead: Math.max(0, report.dead.length - 1), winners: Math.max(0, report.winners.length - 1) },
   });
 }

@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Report, Snapshot } from "@/lib/report";
-import { Aurora, Check, Logo, Reveal, Tilt } from "../../ui";
+import { Aurora, Check, Favicon, Logo, Reveal, Tilt } from "../../ui";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
 type Data = {
@@ -18,9 +18,9 @@ type Data = {
 const month = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-function Claims({ items }: { items: Claim[] }) {
+function Claims({ items, wide = false }: { items: Claim[]; wide?: boolean }) {
   return (
-    <ul className="space-y-2.5">
+    <ul className={wide ? "gap-8 space-y-2.5 md:columns-2 [&>li]:break-inside-avoid" : "space-y-2.5"}>
       {items.map((c, i) => (
         <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
           <span className="mt-2 size-1.5 shrink-0 rounded-full bg-white/40" />
@@ -44,7 +44,7 @@ function Claims({ items }: { items: Claim[] }) {
 }
 
 // The dead company's homepage as it looked before it shut down, in an old browser window.
-function Archive({ snap, name }: { snap?: Snapshot; name: string }) {
+function Archive({ snap, name }: { snap: Snapshot; name: string }) {
   return (
     <Tilt className="h-full" max={9}>
       <div className="lift flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f19] shadow-2xl shadow-black/60">
@@ -53,23 +53,14 @@ function Archive({ snap, name }: { snap?: Snapshot; name: string }) {
           <span className="size-2.5 rounded-full bg-amber/70" />
           <span className="size-2.5 rounded-full bg-teal/70" />
           <span className="ml-2 min-w-0 flex-1 truncate rounded-md bg-black/40 px-2 py-0.5 font-mono text-[11px] text-muted">
-            {snap ? host(snap.url) : `${name.toLowerCase().replace(/\s+/g, "")}.com`}
+            {host(snap.url)}
           </span>
-          {snap && <span className="shrink-0 rounded-md bg-amber/15 px-2 py-0.5 text-[10px] text-amber">archived {month(snap.as_of)}</span>}
+          <span className="shrink-0 rounded-md bg-amber/15 px-2 py-0.5 text-[10px] text-amber">archived {month(snap.as_of)}</span>
         </div>
-        {snap ? (
-          <div className="archive flex-1 p-5">
-            <p className="font-serif text-2xl text-ink">{snap.title ?? name}</p>
-            <p className="mt-3 line-clamp-[9] whitespace-pre-line text-sm leading-relaxed text-ink/70">{snap.excerpt}</p>
-          </div>
-        ) : (
-          <div className="grid flex-1 place-items-center p-8 text-center">
-            <div>
-              <p className="font-serif text-3xl text-ink/80">{name}</p>
-              <p className="mt-2 text-xs tracking-[.3em] text-muted">NO ARCHIVE CAPTURED</p>
-            </div>
-          </div>
-        )}
+        <div className="archive flex-1 p-5">
+          <p className="font-serif text-2xl text-ink">{snap.title ?? name}</p>
+          <p className="mt-3 line-clamp-[9] whitespace-pre-line text-sm leading-relaxed text-ink/70">{snap.excerpt}</p>
+        </div>
       </div>
     </Tilt>
   );
@@ -98,9 +89,10 @@ export default function ReportPage() {
     if (new URLSearchParams(window.location.search).has("checkout_id"))
       toast.loading("Confirming your payment…", { id: "payment" });
     async function tick() {
-      const res = await fetch(`/api/report/${id}`);
-      const json = await res.json();
+      const res = await fetch(`/api/report/${id}`).catch(() => null);
+      const json = await res?.json().catch(() => null);
       if (stop) return;
+      if (!res || !json) return void setTimeout(tick, 3000); // network blip: try again
       if (!res.ok) return setError(json.error);
       setData(json);
       if (json.paid && wasUnpaid)
@@ -159,23 +151,39 @@ export default function ReportPage() {
           <Heading kicker="The graveyard" title="Why they died" />
         </Reveal>
         <div className="flex flex-col gap-8">
-          {report.dead.map((d, i) => (
-            <Reveal key={d.name} delay={0.1 + i * 0.12}>
-              <div className="grid gap-5 md:grid-cols-[1.05fr_1fr]">
-                <Archive snap={snapshots.find((s) => s.company === d.name)} name={d.name} />
-                <div className="glass p-6">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="font-serif text-3xl">{d.name}</h3>
-                    <span className="text-xs tracking-[.2em] text-muted">{d.years}</span>
-                  </div>
-                  <p className="mt-2 inline-block rounded-full bg-rose/10 px-3 py-1 text-xs text-rose">Old pricing: {d.old_pricing}</p>
-                  <div className="mt-5">
-                    <Claims items={d.cause_of_death} />
+          {report.dead.length === 0 && (
+            <p className="glass p-6 text-ink/85">
+              No shutdowns found for this idea. That can mean open ground, or that the idea is new or described too broadly. Try a more
+              specific description.
+            </p>
+          )}
+          {report.dead.map((d, i) => {
+            const snap = snapshots.find((s) => s.company === d.name);
+            return (
+              <Reveal key={d.name} delay={0.1 + i * 0.12}>
+                <div className={snap ? "grid gap-5 md:grid-cols-[1.05fr_1fr]" : ""}>
+                  {snap && <Archive snap={snap} name={d.name} />}
+                  <div className="glass relative overflow-hidden p-6">
+                    <span className="absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b from-rose/70 to-transparent" />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <Favicon domain={d.domain} size={28} />
+                        <h3 className="font-serif text-3xl">{d.name}</h3>
+                        <span className="rounded-full border border-rose/30 px-2 py-0.5 text-[10px] tracking-[.25em] text-rose/90">R.I.P.</span>
+                      </div>
+                      <span className="text-xs tracking-[.2em] text-muted">{d.years}</span>
+                    </div>
+                    {!/^unknown/i.test(d.old_pricing) && (
+                      <p className="mt-3 inline-block rounded-full bg-rose/10 px-3 py-1 text-xs text-rose">Old pricing: {d.old_pricing}</p>
+                    )}
+                    <div className="mt-5">
+                      <Claims items={d.cause_of_death} wide={!snap} />
+                    </div>
                   </div>
                 </div>
-              </div>
-            </Reveal>
-          ))}
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 
@@ -183,18 +191,21 @@ export default function ReportPage() {
         <Reveal>
           <Heading kicker="The survivors" title="Why they won" />
         </Reveal>
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className={`grid gap-5 ${report.winners.length > 1 ? "md:grid-cols-2" : ""}`}>
           {report.winners.map((w, i) => (
             <Reveal key={w.name} delay={0.1 + i * 0.1}>
               <Tilt className="glass h-full p-6">
                 <div className="lift">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-serif text-3xl">{w.name}</h3>
+                    <div className="flex items-center gap-3">
+                      <Favicon domain={w.domain} size={28} />
+                      <h3 className="font-serif text-3xl">{w.name}</h3>
+                    </div>
                     <span className="size-2.5 rounded-full bg-teal shadow-[0_0_14px_var(--teal)]" />
                   </div>
                   <p className="mt-2 inline-block rounded-full bg-teal/10 px-3 py-1 text-xs text-teal">Pricing today: {w.pricing_today}</p>
                   <div className="mt-5">
-                    <Claims items={w.what_they_did_differently} />
+                    <Claims items={w.what_they_did_differently} wide={report.winners.length === 1} />
                   </div>
                 </div>
               </Tilt>

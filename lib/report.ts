@@ -15,10 +15,10 @@ const Claim = z.object({ text: z.string(), source_url: z.string(), confidence: z
 const ReportSchema = z.object({
   summary: z.string(),
   dead: z.array(
-    z.object({ name: z.string(), years: z.string(), old_pricing: z.string(), cause_of_death: z.array(Claim) }),
+    z.object({ name: z.string(), domain: z.string(), years: z.string(), old_pricing: z.string(), cause_of_death: z.array(Claim) }),
   ),
   winners: z.array(
-    z.object({ name: z.string(), pricing_today: z.string(), what_they_did_differently: z.array(Claim) }),
+    z.object({ name: z.string(), domain: z.string(), pricing_today: z.string(), what_they_did_differently: z.array(Claim) }),
   ),
   playbook: z.array(z.string()),
   beat_the_winners: z.array(z.string()),
@@ -32,6 +32,15 @@ const ReportSchema = z.object({
 
 export type Report = z.infer<typeof ReportSchema>;
 export type Snapshot = { company: string; url: string; as_of: string; title?: string; excerpt: string };
+
+// Live progress events streamed to the browser while a report is built.
+export type Progress =
+  | { type: "stage"; stage: "search" | "pick" | "archive" | "write" }
+  | { type: "sources"; items: { title: string; url: string }[] }
+  | { type: "companies"; dead: { name: string; domain: string }[]; winners: { name: string; domain: string }[] }
+  | { type: "archive"; company: string; found: boolean }
+  | { type: "done"; id: string }
+  | { type: "error"; message: string };
 
 async function ask<T extends z.ZodType>(schema: T, prompt: string, effort: "low" | "medium" | "high") {
   const res = await new Anthropic().beta.messages.parse({
@@ -69,12 +78,17 @@ async function snapshotOf(company: string, domain: string, shutdownYear: number)
   }
 }
 
-export async function buildReport(idea: string) {
+export async function buildReport(idea: string, emit: (e: Progress) => void = () => {}) {
+  emit({ type: "stage", stage: "search" });
   const [dead, postmortems, winners] = await Promise.all([
     search(`${idea} startup shut down`),
     search(`${idea} startup post-mortem why it failed`),
     search(`${idea} market leader company pricing`),
   ]);
+  const seen = new Set<string>();
+  const sources = [...dead, ...postmortems, ...winners].filter((r) => !seen.has(r.url) && seen.add(r.url));
+  emit({ type: "sources", items: sources.map(({ title, url }) => ({ title, url })) });
+  emit({ type: "stage", stage: "pick" });
   const results = `Shutdown news:\n${fmt(dead)}\n\nPost-mortems:\n${fmt(postmortems)}\n\nLeaders:\n${fmt(winners)}`;
 
   const picks = await ask(
@@ -82,12 +96,21 @@ export async function buildReport(idea: string) {
     `Startup idea: "${idea}".\nFrom these web search results, pick 2-3 companies that tried this and shut down (with their own website domain and shutdown year) and 2-3 companies that succeeded at it. Only pick companies the results support.\n\n${results}`,
     "low",
   );
+  emit({ type: "companies", dead: picks.dead, winners: picks.winners });
+  emit({ type: "stage", stage: "archive" });
 
   const [snapshots, winnerPages] = await Promise.all([
-    Promise.all(picks.dead.map((d) => snapshotOf(d.name, d.domain, d.shutdown_year))),
+    Promise.all(
+      picks.dead.map(async (d) => {
+        const snap = await snapshotOf(d.name, d.domain, d.shutdown_year);
+        emit({ type: "archive", company: d.name, found: !!snap });
+        return snap;
+      }),
+    ),
     fetchLive(picks.winners.map((w) => `https://${w.domain}`)).catch(() => []),
   ]);
   const found = snapshots.filter((s): s is Snapshot => s !== null);
+  emit({ type: "stage", stage: "write" });
 
   const report = await ask(
     ReportSchema,
@@ -104,7 +127,7 @@ ${found.map((s) => `## ${s.company} (${s.url}, captured ${s.as_of})\n${s.excerpt
 Winners' websites today:
 ${winnerPages.map((p) => `## ${p.url}\n${(p.content ?? "").slice(0, 3000)}`).join("\n\n") || "(none available)"}
 
-Write the report. Dead companies: ${picks.dead.map((d) => d.name).join(", ")}. Winners: ${picks.winners.map((w) => w.name).join(", ")}.
+Write the report. Dead companies: ${picks.dead.map((d) => `${d.name} (${d.domain})`).join(", ")}. Winners: ${picks.winners.map((w) => `${w.name} (${w.domain})`).join(", ")}. Use these domains.
 Every claim needs a source_url taken from the material above, and confidence "confirmed" only if a source states it, otherwise "inferred". Old pricing comes from the archived pages ("unknown" if absent). The playbook is 5 concrete steps; beat_the_winners lists gaps today's winners leave open; suggested_pricing is what this founder should charge.`,
     "medium",
   );

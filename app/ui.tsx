@@ -70,38 +70,118 @@ export function Graveyard() {
 }
 
 const STAGES = [
-  "Searching the web for everyone who tried it",
-  "Opening the graveyard",
-  "Digging up their old websites and prices",
-  "Studying today's winners",
-  "Writing your pre-mortem",
+  "Searching the web with Keenable",
+  "Identifying who died and who won",
+  "Digging up their old websites",
+  "Writing your pre-mortem with Claude",
 ];
+const BAR = ["12%", "34%", "52%", "95%"];
 
-// Timed stages: the real pipeline takes about a minute and doesn't stream progress.
-export function Loader() {
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setStep((n) => Math.min(n + 1, STAGES.length - 1)), 12000);
-    return () => clearInterval(t);
-  }, []);
+export type Company = { name: string; domain: string };
+export type Live = {
+  stage: number;
+  sources: { title: string; url: string }[];
+  dead: Company[];
+  winners: Company[];
+  archives: Record<string, boolean>;
+};
+export const emptyLive: Live = { stage: 0, sources: [], dead: [], winners: [], archives: {} };
+
+// Company logo from its domain (falls back to a blank tile if the site has no favicon).
+export function Favicon({ domain, size = 20 }: { domain?: string; size?: number }) {
+  if (!domain) return null;
   return (
-    <div className="glass p-5" role="status" aria-live="polite">
-      <ul className="space-y-3">
-        {STAGES.map((s, i) => (
-          <li key={s} className={`flex items-center gap-3 text-sm transition-opacity ${i > step ? "opacity-35" : ""}`}>
-            {i < step ? (
-              <Check />
-            ) : (
-              <span className={`size-2.5 rounded-full ${i === step ? "pulse-dot bg-teal" : "bg-white/20"} mx-[3px]`} />
-            )}
-            <span className={i === step ? "text-ink" : "text-muted"}>{s}</span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
+      alt=""
+      width={size}
+      height={size}
+      className="shrink-0 rounded-[5px] bg-white/10"
+      loading="lazy"
+    />
+  );
+}
+
+// Real progress streamed from the server, with a clock and a rotating feed of what was found.
+export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
+  const [secs, setSecs] = useState(0);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const a = setInterval(() => setSecs((n) => n + 1), 1000);
+    const b = setInterval(() => setTick((n) => n + 1), 2800);
+    return () => {
+      clearInterval(a);
+      clearInterval(b);
+    };
+  }, []);
+
+  const feed =
+    live.stage >= 3
+      ? [...live.dead.map((d) => `Why did ${d.name} die?`), ...live.winners.map((w) => `What did ${w.name} get right?`), ...live.sources.map((x) => x.title)]
+      : live.sources.map((x) => x.title);
+  const line = feed.length ? feed[tick % feed.length] : "Asking the web who tried this before…";
+
+  return (
+    <div className="glass p-5 sm:p-6" role="status" aria-live="polite">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-[.25em] text-teal/80">Researching</p>
+          <p className="mt-1 truncate font-serif text-2xl leading-tight">{idea}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-mono text-3xl tabular-nums tracking-tight">
+            {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+          </p>
+          <p className="text-[11px] text-muted">usually about 1:20</p>
+        </div>
+      </div>
+
+      <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/10">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-[width] ease-out"
+          style={{ width: BAR[live.stage], transitionDuration: live.stage === 3 ? "70s" : "1s" }}
+        />
+      </div>
+
+      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+        {STAGES.map((label, i) => (
+          <li key={label} className={`flex items-center gap-2.5 text-[13px] transition-opacity ${i > live.stage ? "opacity-35" : ""}`}>
+            {i < live.stage ? <Check /> : <span className={`mx-[3px] size-2.5 shrink-0 rounded-full ${i === live.stage ? "pulse-dot bg-teal" : "bg-white/20"}`} />}
+            <span className={i === live.stage ? "text-ink" : "text-muted"}>{label}</span>
           </li>
         ))}
       </ul>
-      <div className="mt-5 h-1 overflow-hidden rounded-full bg-white/10">
-        <div className="progress h-full rounded-full bg-gradient-to-r from-teal to-violet" />
+
+      <div className="mt-5 rounded-xl border border-white/5 bg-black/20 px-4 py-3">
+        <p className="text-[11px] uppercase tracking-[.2em] text-muted">
+          {live.sources.length ? `${live.sources.length} sources read` : "Live feed"}
+        </p>
+        <p key={line} className="ticker mt-1.5 line-clamp-2 min-h-10 text-sm text-ink/85">
+          {line}
+        </p>
       </div>
-      <p className="mt-3 text-xs text-muted">Usually takes about a minute.</p>
+
+      {(live.dead.length > 0 || live.winners.length > 0) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {live.dead.map((d, i) => (
+            <span key={d.name} className="pop flex items-center gap-2 rounded-full border border-rose/25 bg-rose/10 py-1 pl-1.5 pr-3 text-xs" style={{ "--d": `${i * 0.12}s` } as CSSProperties}>
+              <Favicon domain={d.domain} size={16} />
+              <span className="text-ink/90">{d.name}</span>
+              <span className="text-rose/80">
+                {d.name in live.archives ? (live.archives[d.name] ? "· archive found" : "· no archive") : "· died"}
+              </span>
+            </span>
+          ))}
+          {live.winners.map((w, i) => (
+            <span key={w.name} className="pop flex items-center gap-2 rounded-full border border-teal/25 bg-teal/10 py-1 pl-1.5 pr-3 text-xs" style={{ "--d": `${(live.dead.length + i) * 0.12}s` } as CSSProperties}>
+              <Favicon domain={w.domain} size={16} />
+              <span className="text-ink/90">{w.name}</span>
+              <span className="text-teal/80">· winning</span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
