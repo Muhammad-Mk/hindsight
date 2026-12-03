@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
-import { normalize, type Report } from "@/lib/report";
+import { normalize, titleOf, type Report } from "@/lib/report";
 import { auth } from "@/lib/auth";
 import { canView, getReport, reportUnlocked } from "@/lib/store";
 
@@ -273,6 +273,7 @@ export async function GET(
 
   const r = normalize(rec.report);
   const market = rec.region || "Worldwide";
+  const title = titleOf(r, rec.idea);
   const date = new Date(rec.createdAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -293,7 +294,7 @@ export async function GET(
     if (!refs.has(c.source_url)) refs.set(c.source_url, refs.size + 1);
 
   const doc = (
-    <Document title={`Hindsight: ${rec.idea}`} author="Hindsight">
+    <Document title={`Hindsight: ${title}`} author="Hindsight">
       <Page size="A4" style={s.page}>
         <View style={s.brandRow}>
           <Text style={s.brand}>HINDSIGHT</Text>
@@ -301,12 +302,13 @@ export async function GET(
         </View>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 18 }}>
           <View style={{ flex: 1 }}>
-            <Text style={[s.title, { fontFamily: serif(rec.idea) }]}>
-              {rec.idea}
+            <Text style={[s.title, { fontFamily: serif(title) }]}>
+              {title}
             </Text>
             <Text style={s.meta}>
               Market: {market} · Generated {date}
             </Text>
+            {title !== rec.idea && <Text style={[s.meta, { marginTop: 3 }]}>Idea: {rec.idea}</Text>}
           </View>
           <Link src={reportUrl} style={{ alignItems: "center", textDecoration: "none" }}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
@@ -513,7 +515,7 @@ export async function GET(
         ))}
 
         <View style={s.footer} fixed>
-          <Text>Hindsight · {rec.idea.length > 70 ? `${rec.idea.slice(0, 70)}…` : rec.idea}</Text>
+          <Text>Hindsight · {title.length > 70 ? `${title.slice(0, 70)}…` : title}</Text>
           <Text
             render={({ pageNumber, totalPages }) =>
               `page ${pageNumber} / ${totalPages}`
@@ -526,7 +528,7 @@ export async function GET(
 
   const pdf = await renderToBuffer(doc);
   const slug =
-    rec.idea
+    title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")

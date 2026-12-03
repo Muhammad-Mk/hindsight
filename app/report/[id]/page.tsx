@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import type { Report, Snapshot } from "@/lib/report";
+import { titleOf, type Report, type Snapshot } from "@/lib/report";
 import {
   Check,
   Favicon,
@@ -190,24 +190,51 @@ function Archive({ snap, name }: { snap: Snapshot; name: string }) {
   );
 }
 
+const TONES = {
+  rose: { icon: "bg-rose/10 text-rose", path: "M6 6l8 8M14 6l-8 8" },
+  teal: { icon: "bg-teal/10 text-teal", path: "M4 13l4-4 3 3 5-6" },
+  blue: { icon: "bg-blue/10 text-blue", path: "M4 10h12M11 5l5 5-5 5" },
+};
+
 function Heading({
   kicker,
   title,
   note,
+  tone = "blue",
+  count,
 }: {
   kicker: string;
   title: string;
   note?: string;
+  tone?: keyof typeof TONES;
+  count?: number;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-line pb-3">
-      <div>
-        <p className="text-xs font-medium text-muted">{kicker}</p>
-        <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{title}</h2>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <span className={`grid size-9 place-items-center rounded-lg ${TONES[tone].icon}`}>
+          <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+            <path d={TONES[tone].path} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <div>
+          <p className="text-xs font-medium text-muted">
+            {kicker}
+            {count !== undefined && ` · ${count}`}
+          </p>
+          <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        </div>
       </div>
       {note && <p className="text-sm text-muted">{note}</p>}
     </div>
   );
+}
+
+// Older reports stored a point as one long sentence; show its first clause as the title.
+function split(p: { title: string; detail: string }) {
+  if (p.detail) return p;
+  const m = p.title.match(/^(.{8,80}?[.:;—–])\s+(.+)$/);
+  return m ? { title: m[1].replace(/[.:;—–]$/, ""), detail: m[2] } : p;
 }
 
 export default function ReportPage() {
@@ -319,12 +346,14 @@ export default function ReportPage() {
             {data.pro ? "Pro" : data.paid ? "Full report" : "Free preview"}
           </span>
         </div>
-        <h1
-          className="mt-4 line-clamp-2 max-w-4xl text-balance text-3xl font-semibold leading-[1.15] tracking-[-0.03em] sm:text-5xl"
-          title={data.idea}
-        >
-          {data.idea}
+        <h1 className="mt-4 line-clamp-2 max-w-4xl text-balance text-3xl font-semibold leading-[1.15] tracking-[-0.03em] sm:text-5xl">
+          {titleOf(report, data.idea)}
         </h1>
+        {report.title && report.title !== data.idea && (
+          <p className="mt-3 line-clamp-2 max-w-3xl text-sm text-muted" title={data.idea}>
+            <span className="font-medium text-ink/70">Your idea:</span> {data.idea}
+          </p>
+        )}
         {report.verdict && (
           <p className="mt-5 max-w-3xl border-l-2 border-ink pl-4 text-lg font-medium leading-relaxed sm:text-xl">
             {report.verdict}
@@ -419,12 +448,14 @@ export default function ReportPage() {
       </Reveal>
 
       {/* Graveyard */}
-      <section>
+      <section className="rounded-2xl border border-rose/20 bg-rose/[.03] p-4 sm:p-6">
         <Reveal>
           <Heading
             kicker="Shut down"
             title="Why they died"
             note="Open a company for the full story"
+            tone="rose"
+            count={report.dead.length}
           />
         </Reveal>
         <div className="grid gap-4 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
@@ -438,7 +469,7 @@ export default function ReportPage() {
             const snap = snapshots.find((s) => s.company === d.name);
             return (
               <Reveal key={d.name} delay={0.05 + i * 0.06}>
-                <div className="glass h-full p-5">
+                <div className="glass h-full p-5 shadow-[inset_0_3px_0_var(--rose)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <Favicon domain={d.domain} size={32} />
@@ -461,17 +492,17 @@ export default function ReportPage() {
                     </span>
                   </div>
                   {d.killer && (
-                    <p className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-xs text-muted">
-                      <span className="size-1.5 rounded-full bg-rose" />{" "}
-                      {d.killer}
+                    <p className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-rose/10 px-2 py-0.5 text-xs font-medium text-rose">
+                      Killed by: {d.killer}
                     </p>
                   )}
                   <p className="mt-3 leading-relaxed text-ink">
                     {d.one_liner || d.cause_of_death[0]?.text}
                   </p>
                   {!/^unknown/i.test(d.old_pricing) && (
-                    <p className="mt-2 text-xs text-muted">
-                      Charged: {d.old_pricing}
+                    <p className="mt-3 flex gap-2 rounded-md bg-subtle px-3 py-2 text-xs">
+                      <span className="shrink-0 font-medium text-muted">Charged</span>
+                      <span className="text-ink/85">{d.old_pricing}</span>
                     </p>
                   )}
                   {snap && <Archive snap={snap} name={d.name} />}
@@ -484,14 +515,19 @@ export default function ReportPage() {
       </section>
 
       {/* Survivors */}
-      <section>
+      <section className="rounded-2xl border border-teal/20 bg-teal/[.03] p-4 sm:p-6">
         <Reveal>
-          <Heading kicker="Still operating" title="Why they won" />
+          <Heading
+            kicker="Still operating"
+            title="Why they won"
+            tone="teal"
+            count={report.winners.length}
+          />
         </Reveal>
         <div className="grid gap-4 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
           {report.winners.map((w, i) => (
             <Reveal key={w.name} delay={0.05 + i * 0.06}>
-              <div className="glass h-full p-5">
+              <div className="glass h-full p-5 shadow-[inset_0_3px_0_var(--teal)]">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <Favicon domain={w.domain} size={32} />
@@ -504,16 +540,19 @@ export default function ReportPage() {
                   </span>
                 </div>
                 {w.edge && (
-                  <p className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-xs text-muted">
-                    <span className="size-1.5 rounded-full bg-teal" /> {w.edge}
+                  <p className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-teal/10 px-2 py-0.5 text-xs font-medium text-teal">
+                    Edge: {w.edge}
                   </p>
                 )}
                 <p className="mt-3 leading-relaxed text-ink">
                   {w.one_liner || w.what_they_did_differently[0]?.text}
                 </p>
-                <p className="mt-2 line-clamp-2 text-xs text-muted">
-                  Pricing today: {w.pricing_today}
-                </p>
+                {!/^unknown/i.test(w.pricing_today) && (
+                  <p className="mt-3 flex gap-2 rounded-md bg-subtle px-3 py-2 text-xs">
+                    <span className="shrink-0 font-medium text-muted">Pricing today</span>
+                    <span className="line-clamp-2 text-ink/85">{w.pricing_today}</span>
+                  </p>
+                )}
                 <Reasons
                   items={w.what_they_did_differently}
                   label="What they did right"
@@ -528,24 +567,28 @@ export default function ReportPage() {
         <>
           <section>
             <Reveal>
-              <Heading kicker="Your move" title="Your playbook" />
+              <Heading
+                kicker="Your move"
+                title="Your playbook"
+                note="In order: do step 1 first"
+                count={report.playbook?.length}
+              />
             </Reveal>
-            <ol className="glass divide-y divide-line">
-              {report.playbook?.map((p, i) => (
-                <li key={p.title} className="flex gap-5 p-5 sm:p-6">
-                  <span className="font-mono text-sm leading-6 text-muted">
-                    {String(i + 1).padStart(2, "0")}
+            <ol className="glass p-5 sm:p-6">
+              {report.playbook?.map(split).map((p, i, all) => (
+                <li key={p.title} className="relative flex gap-4 pb-6 last:pb-0">
+                  {i < all.length - 1 && (
+                    <span className="absolute left-4 top-9 bottom-1 w-px bg-line" aria-hidden />
+                  )}
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full border border-blue/30 bg-blue/10 font-mono text-xs font-semibold text-blue">
+                    {i + 1}
                   </span>
-                  <div className="min-w-0">
-                    {p.detail ? (
-                      <>
-                        <p className="font-semibold leading-snug">{p.title}</p>
-                        <p className="mt-1 leading-relaxed text-muted">
-                          {p.detail}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="leading-relaxed text-ink/90">{p.title}</p>
+                  <div className="min-w-0 pt-1">
+                    <p className="font-semibold leading-snug text-ink">{p.title}</p>
+                    {p.detail && (
+                      <p className="mt-1 text-sm leading-relaxed text-muted">
+                        {p.detail}
+                      </p>
                     )}
                   </div>
                 </li>
@@ -553,57 +596,48 @@ export default function ReportPage() {
             </ol>
           </section>
 
-          <section className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
+          <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
             <Reveal>
-              <div className="glass h-full p-6">
-                <p className="text-xs font-medium text-muted">Open ground</p>
-                <h2 className="mt-0.5 text-xl font-semibold tracking-tight">
-                  Where to beat the winners
-                </h2>
-                <ul className="mt-5 space-y-4">
-                  {report.beat_the_winners?.map((p) => (
-                    <li key={p.title} className="flex gap-3">
-                      <Check className="mt-1 size-4 text-teal" />
-                      <div>
-                        <p
-                          className={
-                            p.detail
-                              ? "font-medium text-ink"
-                              : "text-sm leading-relaxed text-ink/90"
-                          }
-                        >
-                          {p.title}
+              <Heading
+                kicker="Open ground"
+                title="Where to beat the winners"
+                tone="teal"
+                count={report.beat_the_winners?.length}
+              />
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {report.beat_the_winners?.map(split).map((p) => (
+                  <li key={p.title} className="glass flex gap-3 p-4">
+                    <Check className="mt-0.5 size-4 shrink-0 text-teal" />
+                    <div className="min-w-0">
+                      <p className="font-medium leading-snug text-ink">{p.title}</p>
+                      {p.detail && (
+                        <p className="mt-1 text-sm leading-relaxed text-muted">
+                          {p.detail}
                         </p>
-                        {p.detail && (
-                          <p className="text-sm leading-relaxed text-muted">
-                            {p.detail}
-                          </p>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </Reveal>
             {report.suggested_pricing && (
               <Reveal delay={0.12}>
-                <div className="h-full rounded-xl bg-ink p-6 text-bg">
-                  <div className="flex h-full flex-col">
-                    <p className="text-xs font-medium opacity-60">
-                      Suggested pricing
-                    </p>
-                    <p className="mt-3 text-lg font-semibold tracking-tight">
-                      {report.suggested_pricing.product_name}
-                    </p>
-                    <p className="mt-2 text-5xl font-semibold tracking-tight">
-                      €{report.suggested_pricing.price_eur}
-                      <span className="ml-1 text-base font-normal opacity-60">
-                        {report.suggested_pricing.billing === "monthly"
-                          ? "/ month"
-                          : "one-time"}
-                      </span>
-                    </p>
-                    <p className="mt-4 text-sm leading-relaxed opacity-70">
+                <div className="glass p-6 shadow-[inset_0_3px_0_var(--blue)] lg:sticky lg:top-20">
+                  <p className="text-xs font-medium text-muted">Suggested pricing</p>
+                  <p className="mt-1 font-semibold tracking-tight">
+                    {report.suggested_pricing.product_name}
+                  </p>
+                  <p className="mt-4 text-5xl font-semibold tracking-tight text-ink">
+                    €{report.suggested_pricing.price_eur}
+                    <span className="ml-1 text-base font-normal text-muted">
+                      {report.suggested_pricing.billing === "monthly"
+                        ? "/ month"
+                        : "one-time"}
+                    </span>
+                  </p>
+                  <div className="mt-5 border-t border-line pt-4">
+                    <p className="text-xs font-medium text-muted">Why this price</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink/85">
                       {report.suggested_pricing.why}
                     </p>
                   </div>

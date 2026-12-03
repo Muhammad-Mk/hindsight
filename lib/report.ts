@@ -51,7 +51,14 @@ const ReportSchema = z.object({
   }),
 });
 
-export type Report = z.infer<typeof ReportSchema>;
+// title: a short display name for the idea (reports saved before titles existed don't have one).
+export type Report = z.infer<typeof ReportSchema> & { title?: string };
+
+// A short title for the report and, for long descriptions, a focused topic for web searches.
+const Frame = z.object({ title: z.string(), search_topic: z.string() });
+
+// The title to show for a report: its generated title, or the idea itself for older reports.
+export const titleOf = (r: { title?: string } | null | undefined, idea: string) => r?.title?.trim() || idea;
 
 // Reports saved before the redesign have plain strings and no headline fields; fill the gaps.
 export function normalize(r: Report): Report {
@@ -77,7 +84,7 @@ const ClarifySchema = z.object({
 export type Clarify = z.infer<typeof ClarifySchema>;
 
 export async function clarify(idea: string): Promise<Clarify> {
-  const results = await search(idea, 8).catch(() => []);
+  const results = await search(idea.slice(0, 200), 8).catch(() => []);
   return ask(
     ClarifySchema,
     `A founder typed this startup idea: "${idea}".
@@ -96,6 +103,7 @@ export type Progress =
   | { type: "sources"; items: { title: string; url: string }[] }
   | { type: "companies"; dead: { name: string; domain: string }[]; winners: { name: string; domain: string }[] }
   | { type: "archive"; company: string; found: boolean }
+  | { type: "title"; title: string }
   | { type: "done"; id: string }
   | { type: "error"; message: string };
 
@@ -154,11 +162,27 @@ export async function buildReport(
   const scope = where ? `Focus on companies that operated in ${region}; fill gaps with the closest international examples.` : "Look worldwide.";
   const usage = newUsage();
   emit({ type: "stage", stage: "search" });
+  const framing = ask(
+    Frame,
+    `Startup idea, as the founder described it:
+"""${idea}"""
+
+Return:
+- title: a concise, elegant title for a report on this idea. 2-5 words, Title Case, no quotes, no trailing punctuation. Name the business, not a slogan (e.g. "Cold-Press Juice Subscriptions", "10-Minute Grocery Delivery", "Short-Form Premium Streaming").
+- search_topic: the core business in at most 8 plain words, for web searches.`,
+    "low",
+    usage,
+  ).then((f) => {
+    emit({ type: "title", title: f.title });
+    return f;
+  });
+  // Short ideas are already good search queries, so search right away; long descriptions wait for the topic.
+  const topic = idea.length <= 80 ? idea : (await framing).search_topic || idea.slice(0, 120);
   const [dead, postmortems, winners, rivals] = await Promise.all([
-    search(`${idea}${where} startup shut down`, per),
-    search(`${idea}${where} startup post-mortem why it failed`, per),
-    search(`${idea}${where} market leader company pricing`, per),
-    search(`${idea}${where} top startups competitors alternatives`, per),
+    search(`${topic}${where} startup shut down`, per),
+    search(`${topic}${where} startup post-mortem why it failed`, per),
+    search(`${topic}${where} market leader company pricing`, per),
+    search(`${topic}${where} top startups competitors alternatives`, per),
   ]);
   const seen = new Set<string>();
   const sources = [...dead, ...postmortems, ...winners, ...rivals].filter((r) => !seen.has(r.url) && seen.add(r.url));
@@ -226,5 +250,5 @@ Write for busy founders who skim. Keep every field short and concrete:
 
   // 4 searches, one live read per winner, one archive read per snapshot found (listing snapshots is free).
   usage.keenableRequests += 4 + picks.winners.length + found.length;
-  return { report, snapshots: found, usage };
+  return { report: { ...report, title: (await framing).title }, snapshots: found, usage };
 }

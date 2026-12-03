@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const rows = await db
     .select({
       id: reports.id,
-      idea: reports.idea,
+      idea: sql<string>`coalesce(${reports.report}->>'title', ${reports.idea})`,
       region: reports.region,
       createdAt: reports.createdAt,
       email: users.email,

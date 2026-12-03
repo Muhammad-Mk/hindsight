@@ -90,7 +90,10 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-geist-s
 @keyframes float { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70vh); } }
 
 /* ---------- Surfaces ---------- */
-.glass { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+/* In the components layer so utilities (accent shadows, borders) can override it. */
+@layer components {
+  .glass { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+}
 
 .btn-primary { background: var(--ink); color: var(--bg); font-weight: 500; transition: opacity .15s; }
 .btn-primary:hover { opacity: .85; }

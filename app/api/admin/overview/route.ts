@@ -23,7 +23,7 @@ export async function GET() {
       .groupBy(orders.currency),
     db.select({ active: count() }).from(subscriptions).where(inArray(subscriptions.status, ["active", "trialing", "scheduled_cancel"])),
     db
-      .select({ id: reports.id, idea: reports.idea, region: reports.region, createdAt: reports.createdAt, email: users.email })
+      .select({ id: reports.id, idea: sql<string>`coalesce(${reports.report}->>'title', ${reports.idea})`, region: reports.region, createdAt: reports.createdAt, email: users.email })
       .from(reports)
       .leftJoin(users, eq(users.id, reports.userId))
       .orderBy(desc(reports.createdAt))

@@ -97,7 +97,7 @@ export default function Home() {
     const q = new URLSearchParams(window.location.search);
     // Restoring state from the URL once on load is the intended use of an effect here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q.get("idea")) setIdea(q.get("idea")!.slice(0, 200));
+    if (q.get("idea")) setIdea(q.get("idea")!.slice(0, 5000));
     if (q.get("region")) setRegion(q.get("region")!.slice(0, 60));
     if (q.size) window.history.replaceState(null, "", "/");
   }, []);
@@ -155,6 +155,7 @@ export default function Home() {
             `Request failed (${res.status})`,
         );
 
+      let title = ""; // the short report title, once the server sends it
       // The server streams one JSON progress event per line.
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
@@ -168,9 +169,10 @@ export default function Home() {
         for (const line of lines.filter(Boolean)) {
           const e = JSON.parse(line) as Progress;
           if (e.type === "error") throw new Error(e.message);
+          if (e.type === "title") title = e.title;
           if (e.type === "done") {
             toast.success("Your pre-mortem is ready", {
-              description: short(text),
+              description: title || short(text),
             });
             // Reset before leaving: Next keeps this page's state, so "back" must land on a fresh search box.
             setBusy(false);
@@ -185,6 +187,7 @@ export default function Home() {
                 stage: ["search", "pick", "archive", "write"].indexOf(e.stage),
               };
             if (e.type === "sources") return { ...l, sources: e.items };
+            if (e.type === "title") return { ...l, title: e.title };
             if (e.type === "companies")
               return { ...l, dead: e.dead, winners: e.winners };
             if (e.type === "archive")
@@ -258,8 +261,7 @@ export default function Home() {
                 >
                   <textarea
                     rows={2}
-                    maxLength={200}
-                    className="block w-full resize-none bg-transparent px-4 pt-4 text-base leading-relaxed outline-none placeholder:text-muted/70"
+                    className="block max-h-72 min-h-20 w-full resize-none bg-transparent px-4 pt-4 text-base leading-relaxed outline-none [field-sizing:content] placeholder:text-muted/70"
                     placeholder="Describe your startup idea, e.g. a subscription for fresh cold-pressed juice…"
                     value={idea}
                     onChange={(e) => setIdea(e.target.value)}

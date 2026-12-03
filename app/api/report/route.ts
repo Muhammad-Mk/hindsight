@@ -2,7 +2,7 @@ import { getResearchSettings } from "@/lib/settings";
 import { z } from "zod";
 import { auth, unauthorized } from "@/lib/auth";
 import { sendReportReady } from "@/lib/email";
-import { buildReport, type Progress } from "@/lib/report";
+import { buildReport, titleOf, type Progress } from "@/lib/report";
 import { DAY, hit, LIMITS, spentTodayCents, tooMany } from "@/lib/limits";
 import { activeSubscription, createReport } from "@/lib/store";
 
@@ -10,7 +10,8 @@ import { activeSubscription, createReport } from "@/lib/store";
 const running = new Set<string>();
 
 const Body = z.object({
-  idea: z.string().trim().min(3).max(200),
+  // No practical limit for people; the cap only stops abuse and runaway costs.
+  idea: z.string().trim().min(3).max(5000),
   region: z.string().trim().max(60).optional(),
 });
 
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   if (!userId) return unauthorized();
   const email = session.user.email;
   const body = Body.safeParse(await req.json().catch(() => null));
-  if (!body.success) return Response.json({ error: "Describe the idea in 3-200 characters." }, { status: 400 });
+  if (!body.success) return Response.json({ error: "Describe the idea in at least 3 characters (5,000 at most)." }, { status: 400 });
 
   const missing = ["KEENABLE_API_KEY", "ANTHROPIC_API_KEY"].filter((k) => !process.env[k]);
   if (missing.length) return Response.json({ error: `Server setup: ${missing.join(" and ")} not set` }, { status: 500 });
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
         const { report, snapshots, usage } = await buildReport(idea, region, send, await getResearchSettings());
         const id = await createReport(userId, idea, region, report, snapshots, usage);
         send({ type: "done", id });
-        if (left && email) await sendReportReady(email, idea, id);
+        if (left && email) await sendReportReady(email, titleOf(report, idea), id);
       } catch (e) {
         console.error(e);
         // Full details stay in the server log; the page gets the first line only.

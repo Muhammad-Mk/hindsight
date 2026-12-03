@@ -48,6 +48,7 @@ export type Live = {
   dead: Company[];
   winners: Company[];
   archives: Record<string, boolean>;
+  title?: string; // short report title, sent early in the run
 };
 export const emptyLive: Live = {
   stage: 0,
@@ -144,7 +145,7 @@ export function LiveProgress({ idea, region, live }: { idea: string; region: str
             <span className="pulse-dot size-2 rounded-full bg-blue" /> Researching · {region}
           </p>
           <p className="mt-1.5 truncate text-lg font-semibold tracking-tight" title={idea}>
-            {idea}
+            {live.title || idea}
           </p>
         </div>
         <div className="shrink-0 text-right">

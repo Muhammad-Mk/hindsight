@@ -1,4 +1,5 @@
 import { currentUserId, unauthorized } from "@/lib/auth";
+import { titleOf } from "@/lib/report";
 import { listReports } from "@/lib/store";
 
 export async function GET() {
@@ -8,7 +9,7 @@ export async function GET() {
   return Response.json(
     rows.map((r) => ({
       id: r.id,
-      idea: r.idea,
+      idea: titleOf(r.report, r.idea),
       region: r.region,
       createdAt: r.createdAt,
       verdict: r.report.verdict ?? "",

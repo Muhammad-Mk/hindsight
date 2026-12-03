@@ -1,4 +1,4 @@
-import { desc, eq, ilike, or } from "drizzle-orm";
+import { desc, eq, ilike, or, sql } from "drizzle-orm";
 import { listParams, PAGE_SIZE } from "@/lib/admin";
 import { adminSession, notFound } from "@/lib/auth";
 import { db, orders, reports, users } from "@/lib/db";
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       creemCheckoutId: orders.creemCheckoutId,
       email: users.email,
       reportId: orders.reportId,
-      idea: reports.idea,
+      idea: sql<string>`coalesce(${reports.report}->>'title', ${reports.idea})`, // the short title when the report has one
     })
     .from(orders)
     .innerJoin(users, eq(users.id, orders.userId))
