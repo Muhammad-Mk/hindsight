@@ -1,9 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type PointerEvent } from "react";
+import { Aurora, Graveyard, Loader, Logo, Reveal, Tilt } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
+
+const STEPS = [
+  {
+    n: "01",
+    title: "Dig up the dead",
+    text: "We search the web for every company that tried your idea and shut down, and bring back their old websites and prices.",
+    tag: "Keenable Search + Time Machine",
+  },
+  {
+    n: "02",
+    title: "Learn why",
+    text: "A sourced post-mortem: what killed them, what the survivors did differently, every claim linked to its source.",
+    tag: "Claude",
+  },
+  {
+    n: "03",
+    title: "Launch smarter",
+    text: "Your playbook and a suggested price, so you start where they failed instead of repeating it.",
+    tag: "CREEM",
+  },
+];
 
 export default function Home() {
   const router = useRouter();
@@ -12,6 +34,7 @@ export default function Home() {
   const [error, setError] = useState("");
 
   async function run(text: string) {
+    if (text.trim().length < 3) return;
     setBusy(true);
     setError("");
     const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text }) });
@@ -21,40 +44,109 @@ export default function Home() {
     setBusy(false);
   }
 
+  // Feed the pointer position to the 3D scene as CSS variables (-0.5 .. 0.5).
+  function parallax(e: PointerEvent<HTMLElement>) {
+    e.currentTarget.style.setProperty("--px", (e.clientX / window.innerWidth - 0.5).toFixed(3));
+    e.currentTarget.style.setProperty("--py", (e.clientY / window.innerHeight - 0.5).toFixed(3));
+  }
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-4 py-16">
-      <h1 className="text-4xl font-semibold tracking-tight">Hindsight</h1>
-      <p className="text-lg text-zinc-600 dark:text-zinc-400">
-        Before you build a startup, see who died trying it, who won, and how you can do better.
-      </p>
-      <form
-        className="flex flex-col gap-3 sm:flex-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(idea);
-        }}
-      >
-        <input
-          className="flex-1 rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-          placeholder="Your startup idea, e.g. 10-minute grocery delivery"
-          value={idea}
-          onChange={(e) => setIdea(e.target.value)}
-          disabled={busy}
-          aria-label="Startup idea"
-        />
-        <button className="rounded-md bg-blue-900 px-4 py-2 font-medium text-white disabled:opacity-50" disabled={busy || idea.trim().length < 3}>
-          {busy ? "Opening the graveyard…" : "Check my idea"}
-        </button>
-      </form>
-      <div className="flex flex-wrap gap-2 text-sm">
-        {EXAMPLES.map((ex) => (
-          <button key={ex} className="rounded-full border border-zinc-300 px-3 py-1 dark:border-zinc-700" disabled={busy} onClick={() => { setIdea(ex); run(ex); }}>
-            {ex}
-          </button>
+    <main onPointerMove={parallax} className="relative flex flex-1 flex-col overflow-x-hidden">
+      <Aurora />
+
+      <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
+        <Logo />
+        <span className="glass hidden rounded-full px-4 py-1.5 text-xs text-muted sm:inline">Pre-mortem due diligence</span>
+      </nav>
+
+      <section className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 pt-6 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12">
+        <div className="flex flex-col gap-6">
+          <Reveal>
+            <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs text-muted">
+              <span className="size-1.5 rounded-full bg-teal" /> Most startup ideas have been tried before
+            </span>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <h1 className="font-serif text-5xl leading-[1.02] tracking-tight sm:text-7xl">
+              Before you build it, see who <em className="shine">died trying.</em>
+            </h1>
+          </Reveal>
+          <Reveal delay={0.2}>
+            <p className="max-w-xl text-lg text-muted">
+              Hindsight finds the startups that tried your idea and failed, brings back their old websites and prices, and
+              shows what the survivors did differently.
+            </p>
+          </Reveal>
+
+          <Reveal delay={0.3}>
+            {busy ? (
+              <Loader />
+            ) : (
+              <div className="flex flex-col gap-4">
+                <form
+                  className="glow-ring"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run(idea);
+                  }}
+                >
+                  <div className="flex items-center gap-2 rounded-full bg-[#070b14] p-1.5 pl-5">
+                    <input
+                      className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted/70"
+                      placeholder="Your startup idea…"
+                      value={idea}
+                      onChange={(e) => setIdea(e.target.value)}
+                      aria-label="Startup idea"
+                    />
+                    <button className="btn-primary shrink-0 rounded-full px-5 py-2.5 text-sm" disabled={idea.trim().length < 3}>
+                      Check my idea
+                    </button>
+                  </div>
+                </form>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-muted">Try:</span>
+                  {EXAMPLES.map((ex) => (
+                    <button
+                      key={ex}
+                      className="glass rounded-full px-3 py-1 text-ink/90 transition hover:border-teal/50 hover:text-teal"
+                      onClick={() => {
+                        setIdea(ex);
+                        run(ex);
+                      }}
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+                {error && <p className="text-sm text-rose">{error}</p>}
+              </div>
+            )}
+          </Reveal>
+        </div>
+
+        <Reveal delay={0.25}>
+          <Graveyard />
+        </Reveal>
+      </section>
+
+      <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 py-20 sm:px-6 md:grid-cols-3">
+        {STEPS.map((s, i) => (
+          <Reveal key={s.n} delay={0.35 + i * 0.1}>
+            <Tilt className="glass h-full p-6">
+              <div className="lift flex h-full flex-col gap-3">
+                <span className="font-serif text-4xl text-teal/80">{s.n}</span>
+                <h2 className="text-xl font-semibold">{s.title}</h2>
+                <p className="flex-1 text-sm leading-relaxed text-muted">{s.text}</p>
+                <span className="w-fit rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-muted">{s.tag}</span>
+              </div>
+            </Tilt>
+          </Reveal>
         ))}
-      </div>
-      {busy && <p className="text-sm text-zinc-500">Searching the web, digging up old websites and writing the report. This takes about a minute.</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      </section>
+
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-10 text-center text-xs text-muted sm:px-6">
+        Built at Arctic Express 2026 · Research by Keenable · Analysis by Claude · Payments by CREEM
+      </footer>
     </main>
   );
 }

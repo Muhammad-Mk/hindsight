@@ -12,6 +12,7 @@ export async function POST(req: Request) {
     return Response.json({ url });
   } catch (e) {
     console.error(e);
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    // Full details stay in the server log; the page gets the first line only.
+    return Response.json({ error: (e as Error).message.split(": ")[0] }, { status: 502 });
   }
 }

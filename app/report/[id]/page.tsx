@@ -1,8 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Report, Snapshot } from "@/lib/report";
+import { Aurora, Check, Logo, Reveal, Tilt } from "../../ui";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
 type Data = {
@@ -13,28 +14,80 @@ type Data = {
   locked?: { dead: number; winners: number };
 };
 
+const month = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
 function Claims({ items }: { items: Claim[] }) {
   return (
-    <ul className="list-disc space-y-1 pl-5">
+    <ul className="space-y-2.5">
       {items.map((c, i) => (
-        <li key={i}>
-          {c.text}{" "}
-          <a className="text-xs text-blue-700 underline dark:text-blue-400" href={c.source_url} target="_blank" rel="noreferrer">
-            source
-          </a>{" "}
-          <span className="text-xs text-zinc-500">({c.confidence})</span>
+        <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
+          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-white/40" />
+          <span>
+            {c.text}{" "}
+            <a className="whitespace-nowrap text-xs text-teal/90 underline-offset-2 hover:underline" href={c.source_url} target="_blank" rel="noreferrer">
+              source ↗
+            </a>{" "}
+            <span
+              className={`ml-1 rounded-full px-1.5 py-px text-[10px] uppercase tracking-wider ${
+                c.confidence === "confirmed" ? "bg-teal/10 text-teal" : "bg-amber/10 text-amber"
+              }`}
+            >
+              {c.confidence}
+            </span>
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
-const card = "rounded-lg border border-zinc-200 p-4 dark:border-zinc-800";
+// The dead company's homepage as it looked before it shut down, in an old browser window.
+function Archive({ snap, name }: { snap?: Snapshot; name: string }) {
+  return (
+    <Tilt className="h-full" max={9}>
+      <div className="lift flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f19] shadow-2xl shadow-black/60">
+        <div className="flex items-center gap-2 border-b border-white/10 bg-white/[.04] px-3 py-2">
+          <span className="size-2.5 rounded-full bg-rose/70" />
+          <span className="size-2.5 rounded-full bg-amber/70" />
+          <span className="size-2.5 rounded-full bg-teal/70" />
+          <span className="ml-2 min-w-0 flex-1 truncate rounded-md bg-black/40 px-2 py-0.5 font-mono text-[11px] text-muted">
+            {snap ? host(snap.url) : `${name.toLowerCase().replace(/\s+/g, "")}.com`}
+          </span>
+          {snap && <span className="shrink-0 rounded-md bg-amber/15 px-2 py-0.5 text-[10px] text-amber">archived {month(snap.as_of)}</span>}
+        </div>
+        {snap ? (
+          <div className="archive flex-1 p-5">
+            <p className="font-serif text-2xl text-ink">{snap.title ?? name}</p>
+            <p className="mt-3 line-clamp-[9] whitespace-pre-line text-sm leading-relaxed text-ink/70">{snap.excerpt}</p>
+          </div>
+        ) : (
+          <div className="grid flex-1 place-items-center p-8 text-center">
+            <div>
+              <p className="font-serif text-3xl text-ink/80">{name}</p>
+              <p className="mt-2 text-xs tracking-[.3em] text-muted">NO ARCHIVE CAPTURED</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </Tilt>
+  );
+}
+
+function Heading({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <div className="mb-5">
+      <p className="text-xs uppercase tracking-[.25em] text-teal/80">{kicker}</p>
+      <h2 className="font-serif text-4xl tracking-tight">{title}</h2>
+    </div>
+  );
+}
 
 export default function ReportPage() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const [paying, setPaying] = useState(false);
 
   // Poll while unpaid so the CREEM webhook unlocks the report live.
   useEffect(() => {
@@ -54,81 +107,184 @@ export default function ReportPage() {
   }, [id]);
 
   async function unlock() {
+    setPaying(true);
     const res = await fetch("/api/checkout", { method: "POST", body: JSON.stringify({ id }) });
     const json = await res.json();
     if (res.ok) window.location.href = json.url;
-    else setError(json.error);
+    else {
+      setError(json.error);
+      setPaying(false);
+    }
   }
 
-  if (error) return <main className="mx-auto max-w-3xl px-4 py-16 text-red-600">{error}</main>;
-  if (!data) return <main className="mx-auto max-w-3xl px-4 py-16">Loading…</main>;
+  const shell = (body: ReactNode) => (
+    <main className="relative flex flex-1 flex-col">
+      <Aurora dim />
+      <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-6 sm:px-6">
+        <Logo />
+        {data && (
+          <span className={`glass rounded-full px-3 py-1 text-xs ${data.paid ? "text-teal" : "text-muted"}`}>
+            {data.paid ? "Full report unlocked" : "Free preview"}
+          </span>
+        )}
+      </nav>
+      <div className="mx-auto w-full max-w-5xl px-4 pb-24 sm:px-6">{body}</div>
+    </main>
+  );
+
+  if (error) return shell(<p className="glass p-6 text-rose">{error}</p>);
+  if (!data) return shell(<p className="pt-20 text-center font-serif text-2xl text-muted">Exhuming your report…</p>);
   const { report, snapshots, paid, locked } = data;
 
-  return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12">
-      <a href="/" className="text-sm text-zinc-500">← Hindsight</a>
-      <h1 className="text-3xl font-semibold">{data.idea}</h1>
-      <p className="text-zinc-700 dark:text-zinc-300">{report.summary}</p>
+  return shell(
+    <div className="flex flex-col gap-16">
+      <Reveal className="pt-6">
+        <p className="text-xs uppercase tracking-[.25em] text-muted">Pre-mortem for</p>
+        <h1 className="mt-2 font-serif text-5xl leading-tight tracking-tight sm:text-6xl">
+          <span className="shine">{data.idea}</span>
+        </h1>
+        <p className="glass mt-6 p-6 text-lg leading-relaxed text-ink/90">{report.summary}</p>
+      </Reveal>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">Why they died</h2>
-        {report.dead.map((d) => {
-          const snap = snapshots.find((s) => s.company === d.name);
-          return (
-            <div key={d.name} className={card}>
-              <h3 className="font-semibold">{d.name} <span className="font-normal text-zinc-500">{d.years}</span></h3>
-              <p className="text-sm">Old pricing: {d.old_pricing}</p>
-              {snap && (
-                <details className="my-2 rounded bg-zinc-50 p-2 text-sm dark:bg-zinc-900">
-                  <summary>Their homepage on {snap.as_of.slice(0, 10)}: {snap.title}</summary>
-                  <p className="mt-2 whitespace-pre-wrap text-zinc-600 dark:text-zinc-400">{snap.excerpt.slice(0, 1200)}</p>
-                </details>
-              )}
-              <Claims items={d.cause_of_death} />
-            </div>
-          );
-        })}
+      <section>
+        <Reveal>
+          <Heading kicker="The graveyard" title="Why they died" />
+        </Reveal>
+        <div className="flex flex-col gap-8">
+          {report.dead.map((d, i) => (
+            <Reveal key={d.name} delay={0.1 + i * 0.12}>
+              <div className="grid gap-5 md:grid-cols-[1.05fr_1fr]">
+                <Archive snap={snapshots.find((s) => s.company === d.name)} name={d.name} />
+                <div className="glass p-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="font-serif text-3xl">{d.name}</h3>
+                    <span className="text-xs tracking-[.2em] text-muted">{d.years}</span>
+                  </div>
+                  <p className="mt-2 inline-block rounded-full bg-rose/10 px-3 py-1 text-xs text-rose">Old pricing: {d.old_pricing}</p>
+                  <div className="mt-5">
+                    <Claims items={d.cause_of_death} />
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">Why they won</h2>
-        {report.winners.map((w) => (
-          <div key={w.name} className={card}>
-            <h3 className="font-semibold">{w.name}</h3>
-            <p className="text-sm">Pricing today: {w.pricing_today}</p>
-            <Claims items={w.what_they_did_differently} />
-          </div>
-        ))}
+      <section>
+        <Reveal>
+          <Heading kicker="The survivors" title="Why they won" />
+        </Reveal>
+        <div className="grid gap-5 md:grid-cols-2">
+          {report.winners.map((w, i) => (
+            <Reveal key={w.name} delay={0.1 + i * 0.1}>
+              <Tilt className="glass h-full p-6">
+                <div className="lift">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-serif text-3xl">{w.name}</h3>
+                    <span className="size-2.5 rounded-full bg-teal shadow-[0_0_14px_var(--teal)]" />
+                  </div>
+                  <p className="mt-2 inline-block rounded-full bg-teal/10 px-3 py-1 text-xs text-teal">Pricing today: {w.pricing_today}</p>
+                  <div className="mt-5">
+                    <Claims items={w.what_they_did_differently} />
+                  </div>
+                </div>
+              </Tilt>
+            </Reveal>
+          ))}
+        </div>
       </section>
 
       {paid ? (
         <>
-          <section className={card}>
-            <h2 className="mb-2 text-xl font-semibold">Your playbook</h2>
-            <ol className="list-decimal space-y-1 pl-5">{report.playbook?.map((p) => <li key={p}>{p}</li>)}</ol>
-            <h3 className="mt-4 font-semibold">Where to beat today&apos;s winners</h3>
-            <ul className="list-disc space-y-1 pl-5">{report.beat_the_winners?.map((p) => <li key={p}>{p}</li>)}</ul>
+          <section>
+            <Reveal>
+              <Heading kicker="Your move" title="Your playbook" />
+            </Reveal>
+            <ol className="relative ml-3 border-l border-white/10">
+              {report.playbook?.map((p, i) => (
+                <Reveal key={p} delay={0.08 * i}>
+                  <li className="relative pb-6 pl-8">
+                    <span className="absolute -left-[13px] top-0 grid size-6 place-items-center rounded-full bg-gradient-to-br from-teal to-violet text-xs font-semibold text-[#03110c]">
+                      {i + 1}
+                    </span>
+                    <p className="pt-0.5 leading-relaxed">{p}</p>
+                  </li>
+                </Reveal>
+              ))}
+            </ol>
           </section>
-          {report.suggested_pricing && (
-            <section className={card}>
-              <h2 className="mb-2 text-xl font-semibold">Suggested pricing</h2>
-              <p>
-                <b>{report.suggested_pricing.product_name}</b>: €{report.suggested_pricing.price_eur} {report.suggested_pricing.billing}
-              </p>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">{report.suggested_pricing.why}</p>
-            </section>
-          )}
+
+          <section className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
+            <Reveal>
+              <div className="glass h-full p-6">
+                <Heading kicker="Open ground" title="Where to beat the winners" />
+                <ul className="space-y-3">
+                  {report.beat_the_winners?.map((p) => (
+                    <li key={p} className="flex gap-3 text-sm leading-relaxed">
+                      <Check /> {p}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Reveal>
+            {report.suggested_pricing && (
+              <Reveal delay={0.12}>
+                <Tilt className="h-full rounded-[20px] bg-gradient-to-br from-teal/25 via-white/5 to-violet/25 p-px" max={10}>
+                  <div className="lift flex h-full flex-col rounded-[19px] bg-[#070b14]/90 p-6">
+                    <p className="text-xs uppercase tracking-[.25em] text-teal/80">Suggested pricing</p>
+                    <p className="mt-3 font-serif text-2xl">{report.suggested_pricing.product_name}</p>
+                    <p className="mt-2 text-5xl font-semibold tracking-tight">
+                      €{report.suggested_pricing.price_eur}
+                      <span className="ml-1 text-base font-normal text-muted">
+                        {report.suggested_pricing.billing === "monthly" ? "/ month" : "one-time"}
+                      </span>
+                    </p>
+                    <p className="mt-4 text-sm leading-relaxed text-muted">{report.suggested_pricing.why}</p>
+                  </div>
+                </Tilt>
+              </Reveal>
+            )}
+          </section>
         </>
       ) : (
-        <section className={`${card} flex flex-col items-start gap-3 bg-zinc-50 dark:bg-zinc-900`}>
-          <p>
-            Unlock {locked?.dead ?? 0} more dead companies, {locked?.winners ?? 0} more winners, your playbook and suggested pricing.
-          </p>
-          <button onClick={unlock} className="rounded-md bg-blue-900 px-4 py-2 font-medium text-white">
-            Unlock the full report for €9
-          </button>
-        </section>
+        <Reveal>
+          <section className="relative overflow-hidden rounded-[20px]">
+            <div className="pointer-events-none absolute inset-0 grid gap-5 opacity-60 blur-md md:grid-cols-2" aria-hidden>
+              {[0, 1, 2, 3].map((k) => (
+                <div key={k} className="glass h-44 p-6">
+                  <div className="h-6 w-2/5 rounded bg-white/15" />
+                  <div className="mt-5 space-y-2">
+                    <div className="h-3 rounded bg-white/10" />
+                    <div className="h-3 w-4/5 rounded bg-white/10" />
+                    <div className="h-3 w-3/5 rounded bg-white/10" />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="relative grid place-items-center px-4 py-12">
+              <div className="glass w-full max-w-md p-7 text-center shadow-2xl shadow-black/60">
+                <svg className="mx-auto size-9 text-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                  <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+                  <path d="M8 10.5V7.5a4 4 0 018 0v3" strokeLinecap="round" />
+                </svg>
+                <h2 className="mt-3 font-serif text-3xl">Unlock the full pre-mortem</h2>
+                <ul className="mx-auto mt-4 w-fit space-y-1.5 text-left text-sm text-ink/90">
+                  {!!locked?.dead && <li className="flex items-center gap-2"><Check /> {locked.dead} more failed {locked.dead === 1 ? "company" : "companies"}</li>}
+                  {!!locked?.winners && <li className="flex items-center gap-2"><Check /> {locked.winners} more {locked.winners === 1 ? "winner" : "winners"}</li>}
+                  <li className="flex items-center gap-2"><Check /> Your 5-step playbook</li>
+                  <li className="flex items-center gap-2"><Check /> Where to beat today&apos;s winners</li>
+                  <li className="flex items-center gap-2"><Check /> Suggested pricing</li>
+                </ul>
+                <button onClick={unlock} disabled={paying} className="btn-primary mt-6 w-full rounded-full px-5 py-3">
+                  {paying ? "Opening secure checkout…" : "Unlock for €9"}
+                </button>
+                <p className="mt-3 text-xs text-muted">Secure checkout by CREEM · unlocks here automatically</p>
+              </div>
+            </div>
+          </section>
+        </Reveal>
       )}
-    </main>
+    </div>,
   );
 }
