@@ -114,6 +114,7 @@ export default function Home() {
   return (
     <main onPointerMove={parallax} className="relative flex flex-1 flex-col overflow-x-hidden">
       <Aurora />
+      <Graveyard backdrop />
 
       <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
         <Logo />
@@ -129,26 +130,26 @@ export default function Home() {
         )}
       </nav>
 
-      <section className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 pt-6 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12">
-        <div className="flex flex-col gap-6">
-          <Reveal>
+      <section className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-10 text-center sm:px-6 lg:pt-16">
+        <div className="flex w-full flex-col items-center gap-6">
+          <Reveal className={busy ? "hidden" : ""}>
             <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs text-muted">
               <span className="size-1.5 rounded-full bg-teal" /> Most startup ideas have been tried before
             </span>
           </Reveal>
           <Reveal delay={0.1}>
-            <h1 className="font-serif text-5xl leading-[1.02] tracking-tight sm:text-7xl">
+            <h1 className="font-serif text-5xl leading-[1.02] tracking-tight sm:text-7xl lg:text-8xl">
               Before you build it, see who <em className="shine">died trying.</em>
             </h1>
           </Reveal>
-          <Reveal delay={0.2}>
-            <p className="max-w-xl text-lg text-muted">
+          <Reveal delay={0.2} className={busy ? "hidden" : ""}>
+            <p className="mx-auto max-w-2xl text-lg text-muted">
               Hindsight finds the startups that tried your idea and failed, brings back their old websites and prices, and
               shows what the survivors did differently.
             </p>
           </Reveal>
 
-          <Reveal delay={0.3}>
+          <Reveal delay={0.3} className="w-full text-left">
             {busy ? (
               <LiveProgress idea={region === "Worldwide" ? idea : `${idea} · ${region}`} live={live} />
             ) : (
@@ -160,21 +161,21 @@ export default function Home() {
                     check(idea);
                   }}
                 >
-                  <div className="flex items-center gap-2 rounded-full bg-[#070b14] p-1.5 pl-5">
+                  <div className="flex items-center gap-2 rounded-full bg-[#070b14]/95 p-2 pl-6">
                     <input
-                      className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted/70"
+                      className="min-w-0 flex-1 bg-transparent py-2.5 text-lg outline-none placeholder:text-muted/70"
                       placeholder="Your startup idea…"
                       value={idea}
                       onChange={(e) => setIdea(e.target.value)}
                       aria-label="Startup idea"
                     />
-                    <button className="btn-primary shrink-0 rounded-full px-5 py-2.5 text-sm" disabled={idea.trim().length < 3 || phase !== "input"}>
+                    <button className="btn-primary shrink-0 rounded-full px-6 py-3 text-sm" disabled={idea.trim().length < 3 || phase !== "input"}>
                       {phase === "clarifying" ? "Understanding…" : "Check my idea"}
                     </button>
                   </div>
                 </form>
 
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
                   <span className="text-muted">Market:</span>
                   <div className="glass flex rounded-full p-0.5">
                     {(["world", "country"] as const).map((k) => (
@@ -208,7 +209,7 @@ export default function Home() {
                 </div>
 
                 {phase === "choose" && (
-                  <div className="glass reveal p-5">
+                  <div className="glass solid reveal p-5">
                     <p className="font-serif text-2xl">Which market do you mean?</p>
                     <p className="mt-1 text-sm text-muted">&ldquo;{idea}&rdquo; could mean different businesses. Pick one so we research the right companies.</p>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -243,7 +244,7 @@ export default function Home() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
                   <span className="text-muted">Try:</span>
                   {EXAMPLES.map((ex) => (
                     <button
@@ -262,16 +263,12 @@ export default function Home() {
             )}
           </Reveal>
         </div>
-
-        <Reveal delay={0.25}>
-          <Graveyard />
-        </Reveal>
       </section>
 
-      <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 py-20 sm:px-6 md:grid-cols-3">
+      <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-20 pt-28 sm:px-6 md:grid-cols-3">
         {STEPS.map((s, i) => (
           <Reveal key={s.n} delay={0.35 + i * 0.1}>
-            <Tilt className="glass h-full p-6">
+            <Tilt className="glass solid h-full p-6">
               <div className="lift flex h-full flex-col gap-3">
                 <span className="font-serif text-4xl text-teal/80">{s.n}</span>
                 <h2 className="text-xl font-semibold">{s.title}</h2>

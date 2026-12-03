@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 
 export function Aurora({ dim = false }: { dim?: boolean }) {
@@ -13,7 +19,15 @@ export function Aurora({ dim = false }: { dim?: boolean }) {
 }
 
 // Card that tilts toward the pointer, with a soft glare.
-export function Tilt({ children, className = "", max = 7 }: { children: ReactNode; className?: string; max?: number }) {
+export function Tilt({
+  children,
+  className = "",
+  max = 7,
+}: {
+  children: ReactNode;
+  className?: string;
+  max?: number;
+}) {
   function move(e: PointerEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
@@ -29,15 +43,30 @@ export function Tilt({ children, className = "", max = 7 }: { children: ReactNod
     e.currentTarget.style.setProperty("--ry", "0deg");
   }
   return (
-    <div className={`tilt ${className}`} onPointerMove={move} onPointerLeave={leave}>
+    <div
+      className={`tilt ${className}`}
+      onPointerMove={move}
+      onPointerLeave={leave}
+    >
       {children}
     </div>
   );
 }
 
-export function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+export function Reveal({
+  children,
+  delay = 0,
+  className = "",
+}: {
+  children: ReactNode;
+  delay?: number;
+  className?: string;
+}) {
   return (
-    <div className={`reveal ${className}`} style={{ "--d": `${delay}s` } as CSSProperties}>
+    <div
+      className={`reveal ${className}`}
+      style={{ "--d": `${delay}s` } as CSSProperties}
+    >
       {children}
     </div>
   );
@@ -51,22 +80,51 @@ const TOMBS = [
   { name: "Homejoy", years: "2012 – 2015", x: "220px", z: "-140px" },
 ];
 
-export function Graveyard() {
+// A wider field of graves for the page background, at three depths.
+const FIELD = [
+  { name: "Kozmo", years: "1998 – 2001", x: "-620px", z: "-520px" },
+  { name: "Rdio", years: "2010 – 2015", x: "-430px", z: "-260px" },
+  { name: "Webvan", years: "1996 – 2001", x: "-250px", z: "-40px" },
+  { name: "Pebble", years: "2012 – 2016", x: "-120px", z: "-420px" },
+  { name: "Quibi", years: "2018 – 2020", x: "20px", z: "60px" },
+  { name: "Jawbone", years: "1999 – 2017", x: "150px", z: "-330px" },
+  { name: "Juicero", years: "2013 – 2017", x: "290px", z: "-60px" },
+  { name: "Beepi", years: "2014 – 2017", x: "450px", z: "-460px" },
+  { name: "Pets.com", years: "1998 – 2000", x: "560px", z: "-150px" },
+  { name: "Homejoy", years: "2012 – 2015", x: "-760px", z: "-200px" },
+  { name: "Color", years: "2010 – 2012", x: "740px", z: "-380px" },
+];
+
+export function Graveyard({ backdrop = false }: { backdrop?: boolean }) {
+  const graves = backdrop ? FIELD : TOMBS;
   return (
-    <div className="graveyard" aria-hidden>
-      <div className="moon" />
-      <div className="scene">
-        <div className="floor" />
-        {TOMBS.map((t, i) => (
-          <div key={t.name} className="tomb" style={{ "--x": t.x, "--z": t.z, "--d": `${i * -1.1}s` } as CSSProperties}>
-            <span className="tomb-name">{t.name}</span>
-            <span className="tomb-years">{t.years}</span>
-            <span className="tomb-rip">R.I.P.</span>
-          </div>
-        ))}
+    <>
+      {backdrop && <div className="moon sky" aria-hidden />}
+      <div className={backdrop ? "backdrop" : "graveyard"} aria-hidden>
+        {!backdrop && <div className="moon" />}
+        <div className="scene">
+          <div className="floor" />
+          {graves.map((t, i) => (
+            <div
+              key={t.name + i}
+              className="tomb"
+              style={
+                {
+                  "--x": t.x,
+                  "--z": t.z,
+                  "--d": `${i * -1.1}s`,
+                } as CSSProperties
+              }
+            >
+              <span className="tomb-name">{t.name}</span>
+              <span className="tomb-years">{t.years}</span>
+              <span className="tomb-rip">R.I.P.</span>
+            </div>
+          ))}
+        </div>
+        <div className="fog" />
       </div>
-      <div className="fog" />
-    </div>
+    </>
   );
 }
 
@@ -86,10 +144,22 @@ export type Live = {
   winners: Company[];
   archives: Record<string, boolean>;
 };
-export const emptyLive: Live = { stage: 0, sources: [], dead: [], winners: [], archives: {} };
+export const emptyLive: Live = {
+  stage: 0,
+  sources: [],
+  dead: [],
+  winners: [],
+  archives: {},
+};
 
 // Company logo from its domain (falls back to a blank tile if the site has no favicon).
-export function Favicon({ domain, size = 20 }: { domain?: string; size?: number }) {
+export function Favicon({
+  domain,
+  size = 20,
+}: {
+  domain?: string;
+  size?: number;
+}) {
   if (!domain) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -119,16 +189,26 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
 
   const feed =
     live.stage >= 3
-      ? [...live.dead.map((d) => `Why did ${d.name} die?`), ...live.winners.map((w) => `What did ${w.name} get right?`), ...live.sources.map((x) => x.title)]
+      ? [
+          ...live.dead.map((d) => `Why did ${d.name} die?`),
+          ...live.winners.map((w) => `What did ${w.name} get right?`),
+          ...live.sources.map((x) => x.title),
+        ]
       : live.sources.map((x) => x.title);
-  const line = feed.length ? feed[tick % feed.length] : "Asking the web who tried this before…";
+  const line = feed.length
+    ? feed[tick % feed.length]
+    : "Asking the web who tried this before…";
 
   return (
-    <div className="glass p-5 sm:p-6" role="status" aria-live="polite">
+    <div className="glass solid p-5 sm:p-6" role="status" aria-live="polite">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-[.25em] text-teal/80">Researching</p>
-          <p className="mt-1 truncate font-serif text-2xl leading-tight">{idea}</p>
+          <p className="text-[11px] uppercase tracking-[.25em] text-teal/80">
+            Researching
+          </p>
+          <p className="mt-1 truncate font-serif text-2xl leading-tight">
+            {idea}
+          </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="font-mono text-3xl tabular-nums tracking-tight">
@@ -141,24 +221,43 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
       <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/10">
         <div
           className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-[width] ease-out"
-          style={{ width: BAR[live.stage], transitionDuration: live.stage === 3 ? "70s" : "1s" }}
+          style={{
+            width: BAR[live.stage],
+            transitionDuration: live.stage === 3 ? "70s" : "1s",
+          }}
         />
       </div>
 
       <ul className="mt-4 grid gap-2 sm:grid-cols-2">
         {STAGES.map((label, i) => (
-          <li key={label} className={`flex items-center gap-2.5 text-[13px] transition-opacity ${i > live.stage ? "opacity-35" : ""}`}>
-            {i < live.stage ? <Check /> : <span className={`mx-[3px] size-2.5 shrink-0 rounded-full ${i === live.stage ? "pulse-dot bg-teal" : "bg-white/20"}`} />}
-            <span className={i === live.stage ? "text-ink" : "text-muted"}>{label}</span>
+          <li
+            key={label}
+            className={`flex items-center gap-2.5 text-[13px] transition-opacity ${i > live.stage ? "opacity-35" : ""}`}
+          >
+            {i < live.stage ? (
+              <Check />
+            ) : (
+              <span
+                className={`mx-[3px] size-2.5 shrink-0 rounded-full ${i === live.stage ? "pulse-dot bg-teal" : "bg-white/20"}`}
+              />
+            )}
+            <span className={i === live.stage ? "text-ink" : "text-muted"}>
+              {label}
+            </span>
           </li>
         ))}
       </ul>
 
       <div className="mt-5 rounded-xl border border-white/5 bg-black/20 px-4 py-3">
         <p className="text-[11px] uppercase tracking-[.2em] text-muted">
-          {live.sources.length ? `${live.sources.length} sources read` : "Live feed"}
+          {live.sources.length
+            ? `${live.sources.length} sources read`
+            : "Live feed"}
         </p>
-        <p key={line} className="ticker mt-1.5 line-clamp-2 min-h-10 text-sm text-ink/85">
+        <p
+          key={line}
+          className="ticker mt-1.5 line-clamp-2 min-h-10 text-sm text-ink/85"
+        >
           {line}
         </p>
       </div>
@@ -166,16 +265,30 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
       {(live.dead.length > 0 || live.winners.length > 0) && (
         <div className="mt-4 flex flex-wrap gap-2">
           {live.dead.map((d, i) => (
-            <span key={d.name} className="pop flex items-center gap-2 rounded-full border border-rose/25 bg-rose/10 py-1 pl-1.5 pr-3 text-xs" style={{ "--d": `${i * 0.12}s` } as CSSProperties}>
+            <span
+              key={d.name}
+              className="pop flex items-center gap-2 rounded-full border border-rose/25 bg-rose/10 py-1 pl-1.5 pr-3 text-xs"
+              style={{ "--d": `${i * 0.12}s` } as CSSProperties}
+            >
               <Favicon domain={d.domain} size={16} />
               <span className="text-ink/90">{d.name}</span>
               <span className="text-rose/80">
-                {d.name in live.archives ? (live.archives[d.name] ? "· archive found" : "· no archive") : "· died"}
+                {d.name in live.archives
+                  ? live.archives[d.name]
+                    ? "· archive found"
+                    : "· no archive"
+                  : "· died"}
               </span>
             </span>
           ))}
           {live.winners.map((w, i) => (
-            <span key={w.name} className="pop flex items-center gap-2 rounded-full border border-teal/25 bg-teal/10 py-1 pl-1.5 pr-3 text-xs" style={{ "--d": `${(live.dead.length + i) * 0.12}s` } as CSSProperties}>
+            <span
+              key={w.name}
+              className="pop flex items-center gap-2 rounded-full border border-teal/25 bg-teal/10 py-1 pl-1.5 pr-3 text-xs"
+              style={
+                { "--d": `${(live.dead.length + i) * 0.12}s` } as CSSProperties
+              }
+            >
               <Favicon domain={w.domain} size={16} />
               <span className="text-ink/90">{w.name}</span>
               <span className="text-teal/80">· winning</span>
@@ -189,7 +302,14 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
 
 export function Check({ className = "text-teal" }: { className?: string }) {
   return (
-    <svg className={`size-4 shrink-0 ${className}`} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+    <svg
+      className={`size-4 shrink-0 ${className}`}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      aria-hidden
+    >
       <path d="M4 10.5l4 4 8-9" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -207,11 +327,20 @@ export function Logo() {
 }
 
 // Opens CREEM checkout for one report (€9) or Pro (€49/month). Shows a toast if it can't.
-export async function startCheckout(plan: "report" | "pro", id?: string): Promise<void> {
-  const res = await fetch("/api/checkout", { method: "POST", body: JSON.stringify({ id, plan }) });
+export async function startCheckout(
+  plan: "report" | "pro",
+  id?: string,
+): Promise<void> {
+  const res = await fetch("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify({ id, plan }),
+  });
   const json = await res.json().catch(() => ({}));
   if (res.ok) window.location.href = json.url;
-  else toast.error("Couldn't open checkout", { description: json.error ?? `Request failed (${res.status})` });
+  else
+    toast.error("Couldn't open checkout", {
+      description: json.error ?? `Request failed (${res.status})`,
+    });
 }
 
 // Back from the Pro checkout (?pro=<token>&checkout_id=...): activate Pro and store the pass.
@@ -221,13 +350,22 @@ export async function activateProFromUrl(): Promise<boolean | null> {
   const token = query.get("pro");
   if (!token) return null;
   toast.loading("Activating Pro…", { id: "payment" });
-  const res = await fetch("/api/pro", { method: "POST", body: JSON.stringify({ token, checkout_id: query.get("checkout_id") }) }).catch(() => null);
+  const res = await fetch("/api/pro", {
+    method: "POST",
+    body: JSON.stringify({ token, checkout_id: query.get("checkout_id") }),
+  }).catch(() => null);
   const json = await res?.json().catch(() => null);
   if (!json?.pro) {
-    toast.error("Pro isn't active yet", { id: "payment", description: "We couldn't confirm the payment. Refresh in a moment." });
+    toast.error("Pro isn't active yet", {
+      id: "payment",
+      description: "We couldn't confirm the payment. Refresh in a moment.",
+    });
     return false;
   }
-  toast.success("Welcome to Hindsight Pro", { id: "payment", description: "Every report is now unlocked." });
+  toast.success("Welcome to Hindsight Pro", {
+    id: "payment",
+    description: "Every report is now unlocked.",
+  });
   window.history.replaceState(null, "", window.location.pathname);
   return true;
 }
