@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type PointerEvent } from "react";
+import { useEffect, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 import type { Progress } from "@/lib/report";
-import { Aurora, emptyLive, Graveyard, LiveProgress, Logo, Reveal, Tilt, type Live } from "./ui";
+import { activateProFromUrl, Aurora, emptyLive, Graveyard, LiveProgress, Logo, Reveal, startCheckout, Tilt, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
 
@@ -34,6 +34,15 @@ export default function Home() {
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<Live>(emptyLive);
+  const [pro, setPro] = useState(false);
+
+  useEffect(() => {
+    activateProFromUrl()
+      .then(() => fetch("/api/pro"))
+      .then((r) => r.json())
+      .then((j) => setPro(!!j.pro))
+      .catch(() => {});
+  }, []);
 
   async function run(text: string) {
     if (text.trim().length < 3) return;
@@ -87,7 +96,16 @@ export default function Home() {
 
       <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
         <Logo />
-        <span className="glass hidden rounded-full px-4 py-1.5 text-xs text-muted sm:inline">Pre-mortem due diligence</span>
+        {pro ? (
+          <span className="glass rounded-full px-4 py-1.5 text-xs text-teal">Pro · unlimited reports</span>
+        ) : (
+          <button
+            onClick={() => startCheckout("pro")}
+            className="glass rounded-full px-4 py-1.5 text-xs text-ink transition hover:border-violet/50 hover:text-violet"
+          >
+            Go Pro · €49/month
+          </button>
+        )}
       </nav>
 
       <section className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 pt-6 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12">

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 
 export function Aurora({ dim = false }: { dim?: boolean }) {
   return (
@@ -203,4 +204,30 @@ export function Logo() {
       <span className="font-serif text-2xl tracking-tight">Hindsight</span>
     </Link>
   );
+}
+
+// Opens CREEM checkout for one report (€9) or Pro (€49/month). Shows a toast if it can't.
+export async function startCheckout(plan: "report" | "pro", id?: string): Promise<void> {
+  const res = await fetch("/api/checkout", { method: "POST", body: JSON.stringify({ id, plan }) });
+  const json = await res.json().catch(() => ({}));
+  if (res.ok) window.location.href = json.url;
+  else toast.error("Couldn't open checkout", { description: json.error ?? `Request failed (${res.status})` });
+}
+
+// Back from the Pro checkout (?pro=<token>&checkout_id=...): activate Pro and store the pass.
+// Returns null when the URL isn't a Pro return.
+export async function activateProFromUrl(): Promise<boolean | null> {
+  const query = new URLSearchParams(window.location.search);
+  const token = query.get("pro");
+  if (!token) return null;
+  toast.loading("Activating Pro…", { id: "payment" });
+  const res = await fetch("/api/pro", { method: "POST", body: JSON.stringify({ token, checkout_id: query.get("checkout_id") }) }).catch(() => null);
+  const json = await res?.json().catch(() => null);
+  if (!json?.pro) {
+    toast.error("Pro isn't active yet", { id: "payment", description: "We couldn't confirm the payment. Refresh in a moment." });
+    return false;
+  }
+  toast.success("Welcome to Hindsight Pro", { id: "payment", description: "Every report is now unlocked." });
+  window.history.replaceState(null, "", window.location.pathname);
+  return true;
 }

@@ -4,12 +4,13 @@ import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Report, Snapshot } from "@/lib/report";
-import { Aurora, Check, Favicon, Logo, Reveal, Tilt } from "../../ui";
+import { activateProFromUrl, Aurora, Check, Favicon, Logo, Reveal, startCheckout, Tilt } from "../../ui";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
 type Data = {
   idea: string;
   paid: boolean;
+  pro?: boolean;
   snapshots: Snapshot[];
   report: Partial<Report> & Pick<Report, "summary" | "dead" | "winners">;
 };
@@ -85,8 +86,12 @@ export default function ReportPage() {
     let stop = false;
     let wasUnpaid = false;
     // Back from CREEM checkout: show progress until the webhook marks the report paid.
-    const checkoutId = new URLSearchParams(window.location.search).get("checkout_id");
-    if (checkoutId) {
+    const query = new URLSearchParams(window.location.search);
+    const checkoutId = query.get("checkout_id");
+    const proToken = query.get("pro");
+    if (proToken) {
+      activateProFromUrl();
+    } else if (checkoutId) {
       toast.loading("Confirming your payment…", { id: "payment" });
       fetch(`/api/report/${id}/confirm`, { method: "POST", body: JSON.stringify({ checkout_id: checkoutId }) }).catch(() => {});
     }
@@ -97,7 +102,7 @@ export default function ReportPage() {
       if (!res || !json) return void setTimeout(tick, 3000); // network blip: try again
       if (!res.ok) return setError(json.error);
       setData(json);
-      if (json.paid && wasUnpaid)
+      if (json.paid && wasUnpaid && !json.pro)
         toast.success("Payment confirmed", { id: "payment", description: "Your full pre-mortem is unlocked." });
       wasUnpaid = !json.paid;
       if (!json.paid) setTimeout(tick, 3000);
@@ -108,15 +113,10 @@ export default function ReportPage() {
     };
   }, [id]);
 
-  async function unlock() {
+  async function unlock(plan: "report" | "pro") {
     setPaying(true);
-    const res = await fetch("/api/checkout", { method: "POST", body: JSON.stringify({ id }) });
-    const json = await res.json();
-    if (res.ok) window.location.href = json.url;
-    else {
-      toast.error("Couldn't open checkout", { description: json.error });
-      setPaying(false);
-    }
+    await startCheckout(plan, id);
+    setPaying(false);
   }
 
   const shell = (body: ReactNode) => (
@@ -125,9 +125,16 @@ export default function ReportPage() {
       <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-6 sm:px-6">
         <Logo />
         {data && (
-          <span className={`glass rounded-full px-3 py-1 text-xs ${data.paid ? "text-teal" : "text-muted"}`}>
-            {data.paid ? "Full report unlocked" : "Free preview"}
-          </span>
+          <div className="flex items-center gap-2">
+            {data.paid && (
+              <a href={`/api/report/${id}/pdf`} className="glass rounded-full px-3 py-1 text-xs text-ink transition hover:text-teal">
+                Download PDF
+              </a>
+            )}
+            <span className={`glass rounded-full px-3 py-1 text-xs ${data.paid ? "text-teal" : "text-muted"}`}>
+              {data.pro ? "Pro" : data.paid ? "Full report unlocked" : "Free preview"}
+            </span>
+          </div>
         )}
       </nav>
       <div className="mx-auto w-full max-w-5xl px-4 pb-24 sm:px-6">{body}</div>
@@ -146,6 +153,18 @@ export default function ReportPage() {
           <span className="shine">{data.idea}</span>
         </h1>
         <p className="glass mt-6 p-6 text-lg leading-relaxed text-ink/90">{report.summary}</p>
+        {paid && (
+          <a
+            href={`/api/report/${id}/pdf`}
+            className="btn-primary mt-5 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
+            onClick={() => toast.success("Preparing your PDF", { description: "The download starts in a moment." })}
+          >
+            <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Download PDF report
+          </a>
+        )}
       </Reveal>
 
       <section>
@@ -295,10 +314,21 @@ export default function ReportPage() {
                   <li className="flex items-center gap-2"><Check /> Where to beat today&apos;s winners</li>
                   <li className="flex items-center gap-2"><Check /> Suggested pricing, with the reasoning</li>
                 </ul>
-                <button onClick={unlock} disabled={paying} className="btn-primary mt-6 w-full rounded-full px-5 py-3">
-                  {paying ? "Opening secure checkout…" : "Unlock for €9"}
+                <button onClick={() => unlock("report")} disabled={paying} className="btn-primary mt-6 w-full rounded-full px-5 py-3">
+                  {paying ? "Opening secure checkout…" : "Unlock this report for €9"}
                 </button>
-                <p className="mt-3 text-xs text-muted">Secure checkout by CREEM · unlocks here automatically</p>
+                <div className="my-4 flex items-center gap-3 text-[11px] uppercase tracking-[.2em] text-muted">
+                  <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
+                </div>
+                <button
+                  onClick={() => unlock("pro")}
+                  disabled={paying}
+                  className="w-full rounded-full border border-violet/40 bg-violet/10 px-5 py-3 text-sm font-medium text-ink transition hover:bg-violet/20"
+                >
+                  Go Pro for €49/month: every report unlocked
+                </button>
+                <p className="mt-2 text-xs text-muted">For investors and accelerators screening deals. Cancel anytime.</p>
+                <p className="mt-4 text-xs text-muted">Secure checkout by CREEM · unlocks here automatically</p>
               </div>
             </div>
           </section>
