@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type PointerEvent } from "react";
+import { toast } from "sonner";
 import { Aurora, Graveyard, Loader, Logo, Reveal, Tilt } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
@@ -31,17 +32,20 @@ export default function Home() {
   const router = useRouter();
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function run(text: string) {
     if (text.trim().length < 3) return;
     setBusy(true);
-    setError("");
-    const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text }) });
-    const data = await res.json();
-    if (res.ok) return router.push(`/report/${data.id}`);
-    setError(data.error ?? "Something went wrong");
-    setBusy(false);
+    try {
+      const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+      toast.success("Your pre-mortem is ready", { description: text });
+      router.push(`/report/${data.id}`);
+    } catch (e) {
+      toast.error("Couldn't build the report", { description: (e as Error).message });
+      setBusy(false);
+    }
   }
 
   // Feed the pointer position to the 3D scene as CSS variables (-0.5 .. 0.5).
@@ -118,7 +122,6 @@ export default function Home() {
                     </button>
                   ))}
                 </div>
-                {error && <p className="text-sm text-rose">{error}</p>}
               </div>
             )}
           </Reveal>

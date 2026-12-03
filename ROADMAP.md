@@ -157,4 +157,4 @@ curl localhost:3000/api/report/<id>       # teaser until paid
 | No old homepages in reports (`snapshot failed … 403` in logs) | Time Machine not switched on yet |
 | `CREEM checkout 401/400` | Wrong key, wrong test/live base URL, or a rejected field (see 3.2) |
 | Paid but not unlocking | Webhook not reaching us: check the tunnel URL and the secret |
-| Changed `.env.local` but nothing changed | Restart: `docker compose restart` |
+| Changed `.env.local` but nothing changed | Recreate the container: `docker compose up -d --force-recreate` (a plain restart keeps the old keys) |

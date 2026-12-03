@@ -43,11 +43,11 @@ export function Reveal({ children, delay = 0, className = "" }: { children: Reac
 }
 
 const TOMBS = [
-  { name: "Webvan", years: "1996 – 2001", x: "-270px", z: "-160px" },
-  { name: "Quibi", years: "2018 – 2020", x: "-135px", z: "40px" },
+  { name: "Webvan", years: "1996 – 2001", x: "-220px", z: "-160px" },
+  { name: "Quibi", years: "2018 – 2020", x: "-110px", z: "40px" },
   { name: "Juicero", years: "2013 – 2017", x: "0px", z: "-60px" },
-  { name: "Pets.com", years: "1998 – 2000", x: "135px", z: "70px" },
-  { name: "Homejoy", years: "2012 – 2015", x: "270px", z: "-140px" },
+  { name: "Pets.com", years: "1998 – 2000", x: "110px", z: "70px" },
+  { name: "Homejoy", years: "2012 – 2015", x: "220px", z: "-140px" },
 ];
 
 export function Graveyard() {

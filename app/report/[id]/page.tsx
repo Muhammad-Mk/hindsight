@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import type { Report, Snapshot } from "@/lib/report";
 import { Aurora, Check, Logo, Reveal, Tilt } from "../../ui";
 
@@ -92,12 +93,19 @@ export default function ReportPage() {
   // Poll while unpaid so the CREEM webhook unlocks the report live.
   useEffect(() => {
     let stop = false;
+    let wasUnpaid = false;
+    // Back from CREEM checkout: show progress until the webhook marks the report paid.
+    if (new URLSearchParams(window.location.search).has("checkout_id"))
+      toast.loading("Confirming your payment…", { id: "payment" });
     async function tick() {
       const res = await fetch(`/api/report/${id}`);
       const json = await res.json();
       if (stop) return;
       if (!res.ok) return setError(json.error);
       setData(json);
+      if (json.paid && wasUnpaid)
+        toast.success("Payment confirmed", { id: "payment", description: "Your full pre-mortem is unlocked." });
+      wasUnpaid = !json.paid;
       if (!json.paid) setTimeout(tick, 3000);
     }
     tick();
@@ -112,7 +120,7 @@ export default function ReportPage() {
     const json = await res.json();
     if (res.ok) window.location.href = json.url;
     else {
-      setError(json.error);
+      toast.error("Couldn't open checkout", { description: json.error });
       setPaying(false);
     }
   }
