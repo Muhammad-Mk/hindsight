@@ -13,7 +13,7 @@ const ROLES = [
   { v: "accelerator", l: "Accelerator" },
   { v: "other", l: "Other" },
 ];
-const input = "w-full rounded-xl border border-white/10 bg-white/[.03] px-4 py-2.5 text-sm outline-none transition placeholder:text-muted/60 focus:border-teal/50";
+const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none transition placeholder:text-muted/60 focus:border-line-strong focus:ring-4 focus:ring-ink/5";
 
 export default function Settings() {
   const [p, setP] = useState<Profile | null>(null);
@@ -51,16 +51,16 @@ export default function Settings() {
   return (
     <AppShell>
       <div className="pt-6">
-        <p className="text-xs uppercase tracking-[.25em] text-muted">Your account</p>
-        <h1 className="mt-1 font-serif text-5xl tracking-tight">Settings</h1>
+        <p className="text-xs font-medium text-muted">Your account</p>
+        <h1 className="mt-1 font-semibold tracking-tight text-3xl">Settings</h1>
       </div>
 
       {!p ? (
-        <div className="mt-10 h-72 animate-pulse rounded-[20px] bg-white/[.04]" />
+        <div className="mt-10 h-72 animate-pulse rounded-xl bg-subtle" />
       ) : (
         <>
-          <form onSubmit={save} className="glass solid mt-10 space-y-5 p-6 sm:p-8">
-            <h2 className="font-serif text-2xl">Profile</h2>
+          <form onSubmit={save} className="glass mt-10 space-y-5 p-6 sm:p-8">
+            <h2 className="font-semibold tracking-tight text-lg">Profile</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block space-y-1.5 text-sm">
                 <span className="text-muted">Name</span>
@@ -91,22 +91,22 @@ export default function Settings() {
               <MarketPicker value={p.country || "Worldwide"} onChange={(v) => setP({ ...p, country: v === "Worldwide" ? "" : v })} />
             </div>
             <div className="flex justify-end">
-              <button disabled={saving} className="btn-primary rounded-full px-5 py-2.5 text-sm">
+              <button disabled={saving} className="btn-primary rounded-lg px-5 py-2.5 text-sm">
                 {saving ? "Saving…" : "Save changes"}
               </button>
             </div>
           </form>
 
-          <section className="glass solid mt-6 space-y-4 p-6 sm:p-8">
-            <h2 className="font-serif text-2xl">Your data</h2>
+          <section className="glass mt-6 space-y-4 p-6 sm:p-8">
+            <h2 className="font-semibold tracking-tight text-lg">Your data</h2>
             <p className="text-sm text-muted">Download everything we store about you: your profile, reports and payments, as one JSON file.</p>
-            <a href="/api/me/export" className="inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm text-ink transition hover:border-white/35">
+            <a href="/api/me/export" className="inline-block rounded-lg border border-line bg-surface px-4 py-2 transition hover:bg-subtle text-sm text-ink transition hover:border-line-strong">
               Download my data
             </a>
           </section>
 
-          <section className="mt-6 space-y-4 rounded-[20px] border border-rose/25 bg-rose/[.04] p-6 sm:p-8">
-            <h2 className="font-serif text-2xl text-rose">Delete account</h2>
+          <section className="mt-6 space-y-4 rounded-xl border border-rose/25 bg-surface p-6 sm:p-8">
+            <h2 className="font-semibold tracking-tight text-lg text-rose">Delete account</h2>
             <p className="text-sm text-muted">
               This permanently deletes your account, reports and payment history. Cancel any Pro subscription in Billing first. This can&apos;t be undone.
             </p>
@@ -121,7 +121,7 @@ export default function Settings() {
               <button
                 onClick={deleteAccount}
                 disabled={confirm.trim().toLowerCase() !== "delete"}
-                className="rounded-full bg-rose/15 px-5 py-2.5 text-sm text-rose transition hover:bg-rose/25 disabled:opacity-40"
+                className="rounded-lg bg-rose px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
               >
                 Delete my account
               </button>

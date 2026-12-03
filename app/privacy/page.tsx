@@ -3,14 +3,14 @@ import { AppShell } from "../ui";
 
 export const metadata = { title: "Privacy Policy · Hindsight" };
 
-const contact = LEGAL.email ? <a href={`mailto:${LEGAL.email}`} className="text-teal hover:underline">{LEGAL.email}</a> : "the contact address on our website";
+const contact = LEGAL.email ? <a href={`mailto:${LEGAL.email}`} className="underline underline-offset-2">{LEGAL.email}</a> : "the contact address on our website";
 
 export default function Privacy() {
   return (
     <AppShell>
       <article className="legal pt-6">
-        <p className="text-xs uppercase tracking-[.25em] text-muted">Legal</p>
-        <h1 className="mt-1 font-serif text-5xl tracking-tight">Privacy Policy</h1>
+        <p className="text-xs font-medium text-muted">Legal</p>
+        <h1 className="mt-1 font-semibold tracking-tight text-3xl">Privacy Policy</h1>
         <p className="text-sm text-muted">Last updated {LEGAL.updated}</p>
 
         <h2>Who we are</h2>

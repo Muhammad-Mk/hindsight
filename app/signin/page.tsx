@@ -18,7 +18,7 @@ const ERRORS: Record<string, string> = {
 };
 
 const field =
-  "w-full rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm outline-none transition placeholder:text-muted/60 focus:border-teal/50";
+  "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none transition placeholder:text-muted/60 focus:border-line-strong focus:ring-4 focus:ring-ink/5";
 
 function GitHubIcon() {
   return (
@@ -64,13 +64,13 @@ export default function SignIn() {
   return (
     <AppShell>
       <div className="mx-auto max-w-md pt-8">
-        <div className="glass solid p-8">
-          <h1 className="font-serif text-4xl tracking-tight">{signup ? "Create your account" : "Welcome back"}</h1>
+        <div className="glass p-8">
+          <h1 className="font-semibold tracking-tight text-2xl">{signup ? "Create your account" : "Welcome back"}</h1>
           <p className="mt-2 text-sm text-muted">
             {signup ? "Free to start. Research your first idea in about a minute." : "Sign in to run reports, see your history and manage your plan."}
           </p>
 
-          <div role="tablist" className="mt-6 grid grid-cols-2 rounded-full border border-white/10 p-1 text-sm">
+          <div role="tablist" className="mt-6 grid grid-cols-2 rounded-lg bg-subtle p-1 text-sm">
             {(["signin", "signup"] as const).map((m) => (
               <button
                 key={m}
@@ -80,7 +80,7 @@ export default function SignIn() {
                   setMode(m);
                   setError("");
                 }}
-                className={`rounded-full py-2 transition ${mode === m ? "bg-white/10 text-ink" : "text-muted hover:text-ink"}`}
+                className={`rounded-md py-1.5 transition ${mode === m ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
               >
                 {m === "signin" ? "Sign in" : "Create account"}
               </button>
@@ -122,25 +122,25 @@ export default function SignIn() {
               {signup && <span className="block text-xs text-muted">At least 8 characters.</span>}
             </label>
             {error && (
-              <p role="alert" className="rounded-xl border border-rose/30 bg-rose/5 px-4 py-3 text-sm text-rose">
+              <p role="alert" className="rounded-lg border border-rose/30 bg-rose/5 px-3 py-2.5 text-sm text-rose">
                 {error}
               </p>
             )}
-            <button disabled={busy} className="btn-primary w-full rounded-xl px-4 py-3 text-sm">
+            <button disabled={busy} className="btn-primary w-full rounded-lg px-4 py-2.5 text-sm">
               {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
             </button>
           </form>
 
           {providers.length > 0 && (
             <>
-              <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-[.2em] text-muted">
-                <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
+              <div className="my-6 flex items-center gap-3 text-xs font-medium text-muted">
+                <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
               </div>
               {providers.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => signIn(p.id, { callbackUrl: callbackUrl() })}
-                  className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm font-medium text-ink transition hover:border-white/25 hover:bg-white/[.07]"
+                  className="flex w-full items-center justify-center gap-3 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong hover:bg-subtle"
                 >
                   {p.id === "github" && <GitHubIcon />}
                   Continue with {p.name}

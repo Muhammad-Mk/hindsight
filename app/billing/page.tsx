@@ -62,19 +62,19 @@ export default function BillingPage() {
   return (
     <AppShell>
       <div className="pt-6">
-        <p className="text-xs uppercase tracking-[.25em] text-muted">Your account</p>
-        <h1 className="mt-1 font-serif text-5xl tracking-tight">Plan &amp; billing</h1>
+        <p className="text-xs font-medium text-muted">Your account</p>
+        <h1 className="mt-1 font-semibold tracking-tight text-3xl">Plan &amp; billing</h1>
       </div>
 
       {data === null ? (
-        <div className="mt-10 h-48 animate-pulse rounded-[20px] bg-white/[.04]" />
+        <div className="mt-10 h-48 animate-pulse rounded-xl bg-subtle" />
       ) : (
         <>
-          <section className="glass solid mt-10 p-6 sm:p-8">
+          <section className="glass mt-10 p-6 sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-[.2em] text-muted">Current plan</p>
-                <p className="mt-1 font-serif text-4xl">{pro ? "Pro" : "Free"}</p>
+                <p className="text-xs font-medium text-muted">Current plan</p>
+                <p className="mt-1 font-semibold tracking-tight text-3xl">{pro ? "Pro" : "Free"}</p>
                 <p className="mt-1 text-sm text-muted">
                   {pro
                     ? ending
@@ -84,11 +84,11 @@ export default function BillingPage() {
                 </p>
               </div>
               {pro ? (
-                <button onClick={manage} disabled={busy || !data.canManage} className="rounded-full border border-white/15 px-5 py-2.5 text-sm text-ink transition hover:border-white/35 disabled:opacity-50">
+                <button onClick={manage} disabled={busy || !data.canManage} className="rounded-lg border border-line bg-surface px-4 py-2 transition hover:bg-subtle text-sm text-ink transition hover:border-line-strong disabled:opacity-50">
                   {busy ? "Opening…" : "Manage subscription"}
                 </button>
               ) : (
-                <button onClick={() => startCheckout("pro")} className="btn-primary rounded-full px-5 py-2.5 text-sm">
+                <button onClick={() => startCheckout("pro")} className="btn-primary rounded-lg px-5 py-2.5 text-sm">
                   Upgrade to Pro · €49/month
                 </button>
               )}
@@ -106,20 +106,20 @@ export default function BillingPage() {
           </section>
 
           <section className="mt-10">
-            <h2 className="font-serif text-3xl">Payment history</h2>
+            <h2 className="font-semibold tracking-tight text-lg">Payment history</h2>
             {data.orders.length === 0 ? (
               <p className="mt-4 text-sm text-muted">No payments yet.</p>
             ) : (
-              <div className="glass solid mt-4 overflow-hidden">
+              <div className="glass mt-4 overflow-hidden">
                 <table className="w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-[.15em] text-muted">
+                  <thead className="text-left text-xs font-medium text-muted">
                     <tr>
                       <th className="px-5 py-3 font-normal">Date</th>
                       <th className="px-5 py-3 font-normal">Item</th>
                       <th className="px-5 py-3 text-right font-normal">Amount</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-line">
                     {data.orders.map((o) => (
                       <tr key={o.id}>
                         <td className="whitespace-nowrap px-5 py-3 text-muted">{date(o.paidAt)}</td>
@@ -127,7 +127,7 @@ export default function BillingPage() {
                           {o.kind === "pro" ? (
                             "Hindsight Pro (monthly)"
                           ) : o.reportId ? (
-                            <Link href={`/report/${o.reportId}`} className="hover:text-teal">
+                            <Link href={`/report/${o.reportId}`} className="hover:underline">
                               Report: {o.idea}
                             </Link>
                           ) : (

@@ -6,54 +6,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type PointerEvent,
   type ReactNode,
 } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
-
-export function Aurora({ dim = false }: { dim?: boolean }) {
-  return (
-    <div className={`aurora ${dim ? "dim" : ""}`} aria-hidden>
-      <div className="stars" />
-    </div>
-  );
-}
-
-// Card that tilts toward the pointer, with a soft glare.
-export function Tilt({
-  children,
-  className = "",
-  max = 7,
-}: {
-  children: ReactNode;
-  className?: string;
-  max?: number;
-}) {
-  function move(e: PointerEvent<HTMLDivElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
-    const s = e.currentTarget.style;
-    s.setProperty("--rx", `${(0.5 - y) * max}deg`);
-    s.setProperty("--ry", `${(x - 0.5) * max}deg`);
-    s.setProperty("--mx", `${x * 100}%`);
-    s.setProperty("--my", `${y * 100}%`);
-  }
-  function leave(e: PointerEvent<HTMLDivElement>) {
-    e.currentTarget.style.setProperty("--rx", "0deg");
-    e.currentTarget.style.setProperty("--ry", "0deg");
-  }
-  return (
-    <div
-      className={`tilt ${className}`}
-      onPointerMove={move}
-      onPointerLeave={leave}
-    >
-      {children}
-    </div>
-  );
-}
 
 export function Reveal({
   children,
@@ -71,61 +27,6 @@ export function Reveal({
     >
       {children}
     </div>
-  );
-}
-
-const TOMBS = [
-  { name: "Webvan", years: "1996 – 2001", x: "-220px", z: "-160px" },
-  { name: "Quibi", years: "2018 – 2020", x: "-110px", z: "40px" },
-  { name: "Juicero", years: "2013 – 2017", x: "0px", z: "-60px" },
-  { name: "Pets.com", years: "1998 – 2000", x: "110px", z: "70px" },
-  { name: "Homejoy", years: "2012 – 2015", x: "220px", z: "-140px" },
-];
-
-// A wider field of graves for the page background, at three depths.
-const FIELD = [
-  { name: "Kozmo", years: "1998 – 2001", x: "-620px", z: "-520px" },
-  { name: "Rdio", years: "2010 – 2015", x: "-430px", z: "-260px" },
-  { name: "Webvan", years: "1996 – 2001", x: "-250px", z: "-40px" },
-  { name: "Pebble", years: "2012 – 2016", x: "-120px", z: "-420px" },
-  { name: "Quibi", years: "2018 – 2020", x: "20px", z: "60px" },
-  { name: "Jawbone", years: "1999 – 2017", x: "150px", z: "-330px" },
-  { name: "Juicero", years: "2013 – 2017", x: "290px", z: "-60px" },
-  { name: "Beepi", years: "2014 – 2017", x: "450px", z: "-460px" },
-  { name: "Pets.com", years: "1998 – 2000", x: "560px", z: "-150px" },
-  { name: "Homejoy", years: "2012 – 2015", x: "-760px", z: "-200px" },
-  { name: "Color", years: "2010 – 2012", x: "740px", z: "-380px" },
-];
-
-export function Graveyard({ backdrop = false }: { backdrop?: boolean }) {
-  const graves = backdrop ? FIELD : TOMBS;
-  return (
-    <>
-      <div className={backdrop ? "backdrop" : "graveyard"} aria-hidden>
-        {!backdrop && <div className="moon" />}
-        <div className="scene">
-          <div className="floor" />
-          {graves.map((t, i) => (
-            <div
-              key={t.name + i}
-              className="tomb"
-              style={
-                {
-                  "--x": t.x,
-                  "--z": t.z,
-                  "--d": `${i * -1.1}s`,
-                } as CSSProperties
-              }
-            >
-              <span className="tomb-name">{t.name}</span>
-              <span className="tomb-years">{t.years}</span>
-              <span className="tomb-rip">R.I.P.</span>
-            </div>
-          ))}
-        </div>
-        <div className="fog" />
-      </div>
-    </>
   );
 }
 
@@ -169,7 +70,7 @@ export function Favicon({
       alt=""
       width={size}
       height={size}
-      className="shrink-0 rounded-[5px] bg-white/10"
+      className="shrink-0 rounded-[5px] bg-subtle"
       loading="lazy"
     />
   );
@@ -201,27 +102,27 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
     : "Asking the web who tried this before…";
 
   return (
-    <div className="glass solid p-5 sm:p-6" role="status" aria-live="polite">
+    <div className="glass p-5 sm:p-6" role="status" aria-live="polite">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-[.25em] text-teal/80">
+          <p className="text-xs font-medium text-muted">
             Researching
           </p>
-          <p className="mt-1 truncate font-serif text-2xl leading-tight">
+          <p className="mt-1 truncate text-xl font-semibold tracking-tight">
             {idea}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="font-mono text-3xl tabular-nums tracking-tight">
+          <p className="font-mono text-2xl tabular-nums tracking-tight">
             {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
           </p>
           <p className="text-[11px] text-muted">usually about 1:20</p>
         </div>
       </div>
 
-      <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/10">
+      <div className="mt-4 h-1 overflow-hidden rounded-full bg-subtle">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-[width] ease-out"
+          className="h-full rounded-full bg-ink transition-[width] ease-out"
           style={{
             width: BAR[live.stage],
             transitionDuration: live.stage === 3 ? "70s" : "1s",
@@ -239,7 +140,7 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
               <Check />
             ) : (
               <span
-                className={`mx-[3px] size-2.5 shrink-0 rounded-full ${i === live.stage ? "pulse-dot bg-teal" : "bg-white/20"}`}
+                className={`mx-[3px] size-2.5 shrink-0 rounded-full ${i === live.stage ? "pulse-dot bg-teal" : "bg-line-strong"}`}
               />
             )}
             <span className={i === live.stage ? "text-ink" : "text-muted"}>
@@ -249,8 +150,8 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
         ))}
       </ul>
 
-      <div className="mt-5 rounded-xl border border-white/5 bg-black/20 px-4 py-3">
-        <p className="text-[11px] uppercase tracking-[.2em] text-muted">
+      <div className="mt-5 rounded-lg border border-line bg-subtle px-4 py-3">
+        <p className="text-xs font-medium text-muted">
           {live.sources.length
             ? `${live.sources.length} sources read`
             : "Live feed"}
@@ -268,12 +169,12 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
           {live.dead.map((d, i) => (
             <span
               key={d.name}
-              className="pop flex items-center gap-2 rounded-full border border-rose/25 bg-rose/10 py-1 pl-1.5 pr-3 text-xs"
+              className="pop flex items-center gap-2 rounded-md border border-line bg-surface py-1 pl-1.5 pr-3 text-xs"
               style={{ "--d": `${i * 0.12}s` } as CSSProperties}
             >
               <Favicon domain={d.domain} size={16} />
               <span className="text-ink/90">{d.name}</span>
-              <span className="text-rose/80">
+              <span className="text-rose">
                 {d.name in live.archives
                   ? live.archives[d.name]
                     ? "· archive found"
@@ -285,14 +186,14 @@ export function LiveProgress({ idea, live }: { idea: string; live: Live }) {
           {live.winners.map((w, i) => (
             <span
               key={w.name}
-              className="pop flex items-center gap-2 rounded-full border border-teal/25 bg-teal/10 py-1 pl-1.5 pr-3 text-xs"
+              className="pop flex items-center gap-2 rounded-md border border-line bg-surface py-1 pl-1.5 pr-3 text-xs"
               style={
                 { "--d": `${(live.dead.length + i) * 0.12}s` } as CSSProperties
               }
             >
               <Favicon domain={w.domain} size={16} />
               <span className="text-ink/90">{w.name}</span>
-              <span className="text-teal/80">· winning</span>
+              <span className="text-teal">· winning</span>
             </span>
           ))}
         </div>
@@ -318,12 +219,63 @@ export function Check({ className = "text-teal" }: { className?: string }) {
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 text-ink">
-      <span className="grid size-8 place-items-center rounded-[10px_10px_4px_4px] bg-gradient-to-b from-[#4a5570] to-[#151a27] shadow-[inset_0_1px_0_rgba(160,255,225,.5)]">
-        <span className="font-serif text-sm text-teal">H</span>
-      </span>
-      <span className="font-serif text-2xl tracking-tight">Hindsight</span>
+    <Link href="/" className="flex items-center gap-2 text-ink">
+      <span className="grid size-6 place-items-center rounded-md bg-ink text-[13px] font-bold text-bg">H</span>
+      <span className="text-[15px] font-semibold tracking-tight">Hindsight</span>
     </Link>
+  );
+}
+
+// Light/dark switch. The choice is saved; until then the system setting applies (see layout.tsx).
+export function ThemeToggle() {
+  function toggle() {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {}
+  }
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label="Toggle dark mode"
+      className="grid size-8 place-items-center rounded-md text-muted transition hover:bg-subtle hover:text-ink"
+    >
+      <svg className="size-4 dark:hidden" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+        <path d="M16.5 12.2A7 7 0 017.8 3.5a7 7 0 108.7 8.7z" />
+      </svg>
+      <svg className="hidden size-4 dark:block" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+        <circle cx="10" cy="10" r="3.2" />
+        <path d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1" />
+      </svg>
+    </button>
+  );
+}
+
+// Sticky top bar used on every page.
+export function TopNav({ wide = true }: { wide?: boolean }) {
+  const { data } = useSession();
+  const link = "rounded-md px-2.5 py-1.5 text-sm text-muted transition hover:bg-subtle hover:text-ink";
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
+      <nav className={`mx-auto flex h-14 w-full ${wide ? "max-w-6xl" : "max-w-5xl"} items-center justify-between gap-4 px-4 sm:px-6`}>
+        <div className="flex items-center gap-6">
+          <Logo />
+          {data?.user && (
+            <div className="hidden items-center gap-1 sm:flex">
+              <Link href="/dashboard" className={link}>Reports</Link>
+              <Link href="/billing" className={link}>Billing</Link>
+              {data.user.isAdmin && <Link href="/admin" className={link}>Admin</Link>}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <AccountMenu />
+        </div>
+      </nav>
+    </header>
   );
 }
 
@@ -372,7 +324,7 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-3.5 py-1.5 text-sm text-ink transition hover:border-white/25"
+        className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink transition hover:border-line-strong"
       >
         <svg className="size-4 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
           <circle cx="10" cy="10" r="7.5" />
@@ -384,7 +336,7 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
         </svg>
       </button>
       {open && (
-        <div className="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-xl border border-white/10 bg-[#0d121d] p-1.5 text-left shadow-2xl shadow-black/70">
+        <div className="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-lg border border-line bg-surface p-1 text-left shadow-lg">
           <input
             autoFocus
             value={q}
@@ -398,7 +350,7 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
             }}
             placeholder="Search a country…"
             aria-label="Search a country"
-            className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none placeholder:text-muted/60"
+            className="w-full rounded-md bg-subtle px-3 py-2 text-sm outline-none placeholder:text-muted/60"
           />
           <ul role="listbox" className="mt-1 max-h-60 overflow-auto">
             {list.map((c) => (
@@ -408,7 +360,7 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
                   role="option"
                   aria-selected={c === value}
                   onClick={() => pick(c)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm transition hover:bg-white/5 ${c === value ? "text-teal" : "text-ink/90"}`}
+                  className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 text-sm transition hover:bg-subtle ${c === value ? "text-teal" : "text-ink/90"}`}
                 >
                   {c}
                   {c === value && <Check />}
@@ -417,7 +369,7 @@ export function MarketPicker({ value, onChange }: { value: string; onChange: (v:
             ))}
             {typed && !list.some((c) => c.toLowerCase() === typed.toLowerCase()) && (
               <li>
-                <button type="button" onClick={() => pick(typed)} className="w-full rounded-lg px-3 py-1.5 text-left text-sm text-teal hover:bg-white/5">
+                <button type="button" onClick={() => pick(typed)} className="w-full rounded-md px-3 py-1.5 text-left text-sm text-teal hover:bg-subtle">
                   Use &ldquo;{typed}&rdquo;
                 </button>
               </li>
@@ -441,7 +393,7 @@ function Avatar({ name, image, size = 32 }: { name?: string | null; image?: stri
     // eslint-disable-next-line @next/next/no-img-element
     <img src={image} alt="" width={size} height={size} className="rounded-full" referrerPolicy="no-referrer" />
   ) : (
-    <span className="grid place-items-center rounded-full bg-white/10 text-xs font-semibold text-ink" style={{ width: size, height: size }}>
+    <span className="grid place-items-center rounded-full bg-subtle text-xs font-semibold text-ink" style={{ width: size, height: size }}>
       {(name ?? "?").slice(0, 1).toUpperCase()}
     </span>
   );
@@ -459,15 +411,15 @@ export function AccountMenu() {
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  if (status === "loading") return <span className="size-8 animate-pulse rounded-full bg-white/10" />;
+  if (status === "loading") return <span className="size-8 animate-pulse rounded-full bg-subtle" />;
   if (!data?.user)
     return (
-      <Link href="/signin" className="rounded-full border border-white/15 px-4 py-1.5 text-sm text-ink transition hover:border-white/35">
+      <Link href="/signin" className="btn-primary rounded-md px-3.5 py-1.5 text-sm">
         Sign in
       </Link>
     );
   const u = data.user;
-  const item = "block w-full rounded-lg px-3 py-2 text-left text-sm text-ink/90 transition hover:bg-white/5";
+  const item = "block w-full rounded-md px-3 py-2 text-left text-sm text-ink/90 transition hover:bg-subtle";
   return (
     <div ref={ref} className="relative">
       <button
@@ -475,17 +427,17 @@ export function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        className="flex items-center gap-2 rounded-full p-0.5 ring-white/20 transition hover:ring-2"
+        className="flex items-center gap-2 rounded-full p-0.5 ring-line-strong transition hover:ring-2"
       >
         <Avatar name={u.name ?? u.email} image={u.image} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-white/10 bg-[#0d121d] p-1.5 shadow-2xl shadow-black/70">
+        <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-line bg-surface p-1 shadow-lg">
           <div className="px-3 py-2">
             <p className="truncate text-sm font-medium text-ink">{u.name ?? "Your account"}</p>
             <p className="truncate text-xs text-muted">{u.email}</p>
           </div>
-          <div className="my-1 h-px bg-white/5" />
+          <div className="my-1 h-px bg-line" />
           <Link role="menuitem" href="/dashboard" className={item}>
             My reports
           </Link>
@@ -500,7 +452,7 @@ export function AccountMenu() {
               Admin
             </Link>
           )}
-          <div className="my-1 h-px bg-white/5" />
+          <div className="my-1 h-px bg-line" />
           <button role="menuitem" onClick={() => signOut({ callbackUrl: "/" })} className={item}>
             Sign out
           </button>
@@ -513,14 +465,11 @@ export function AccountMenu() {
 // Standard frame for account pages.
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
-    <main className="relative flex flex-1 flex-col">
-      <Aurora dim />
-      <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-6 sm:px-6">
-        <Logo />
-        <AccountMenu />
-      </nav>
-      <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 pb-16 sm:px-6`}>{children}</div>
-      <footer className="mx-auto mt-auto w-full max-w-5xl px-4 pb-8 text-xs text-muted sm:px-6">
+    <main className="flex flex-1 flex-col">
+      <TopNav />
+      <div className={`mx-auto w-full ${wide ? "max-w-6xl" : "max-w-3xl"} px-4 pb-16 pt-10 sm:px-6`}>{children}</div>
+      <footer className="mx-auto mt-auto flex w-full max-w-6xl items-center justify-between border-t border-line px-4 py-6 text-xs text-muted sm:px-6">
+        <span>Hindsight</span>
         <LegalLinks />
       </footer>
     </main>

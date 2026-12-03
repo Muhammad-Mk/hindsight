@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type PointerEvent } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Clarify, Progress } from "@/lib/report";
 import { useSession } from "next-auth/react";
-import { AccountMenu, Aurora, emptyLive, goSignIn, Graveyard, LegalLinks, LiveProgress, Logo, MarketPicker, Reveal, startCheckout, type Live } from "./ui";
+import { emptyLive, goSignIn, LegalLinks, LiveProgress, MarketPicker, Reveal, startCheckout, TopNav, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
 
@@ -133,36 +133,25 @@ export default function Home() {
     }
   }
 
-  // Feed the pointer position to the 3D scene as CSS variables (-0.5 .. 0.5).
-  function parallax(e: PointerEvent<HTMLElement>) {
-    e.currentTarget.style.setProperty("--px", (e.clientX / window.innerWidth - 0.5).toFixed(3));
-    e.currentTarget.style.setProperty("--py", (e.clientY / window.innerHeight - 0.5).toFixed(3));
-  }
-
   return (
-    <main onPointerMove={parallax} className="relative flex flex-1 flex-col overflow-x-hidden">
-      <Aurora />
-      <Graveyard backdrop />
+    <main className="relative flex flex-1 flex-col overflow-x-hidden">
+      <TopNav />
+      <div className="grid-bg" aria-hidden />
 
-      <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
-        <Logo />
-        <AccountMenu />
-      </nav>
-
-      <section className="mx-auto relative z-20 flex w-full max-w-3xl flex-col items-center px-4 pt-10 text-center sm:px-6 lg:pt-16">
+      <section className="relative mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-16 text-center sm:px-6 lg:pt-24">
         <div className="flex w-full flex-col items-center gap-6">
           <Reveal className={busy ? "hidden" : ""}>
-            <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs text-muted">
+            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
               <span className="size-1.5 rounded-full bg-teal" /> Most startup ideas have been tried before
             </span>
           </Reveal>
-          <Reveal delay={0.1}>
-            <h1 className="font-serif text-5xl leading-[1.02] tracking-tight sm:text-7xl lg:text-8xl">
-              Before you build it, see who <em className="shine">died trying.</em>
+          <Reveal delay={0.05}>
+            <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-[-0.035em] sm:text-6xl">
+              Before you build it, see who <span className="text-muted">died trying.</span>
             </h1>
           </Reveal>
-          <Reveal delay={0.2} className={busy ? "hidden" : ""}>
-            <p className="mx-auto max-w-2xl text-lg text-muted">
+          <Reveal delay={0.1} className={busy ? "hidden" : ""}>
+            <p className="mx-auto max-w-xl text-balance text-base text-muted sm:text-lg">
               Hindsight finds the startups that tried your idea and failed, brings back their old websites and prices, and
               shows what the survivors did differently.
             </p>
@@ -174,21 +163,20 @@ export default function Home() {
             ) : (
               <div className="flex flex-col gap-4">
                 <form
-                  className="glow-ring"
                   onSubmit={(e) => {
                     e.preventDefault();
                     check(idea);
                   }}
                 >
-                  <div className="flex items-center gap-2 rounded-full bg-[#070b14]/95 p-2 pl-6">
+                  <div className="flex items-center gap-2 rounded-xl border border-line bg-surface p-1.5 pl-4 shadow-sm transition focus-within:border-line-strong focus-within:ring-4 focus-within:ring-ink/5">
                     <input
-                      className="min-w-0 flex-1 bg-transparent py-2.5 text-lg outline-none placeholder:text-muted/70"
+                      className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none placeholder:text-muted/70"
                       placeholder="Your startup idea…"
                       value={idea}
                       onChange={(e) => setIdea(e.target.value)}
                       aria-label="Startup idea"
                     />
-                    <button className="btn-primary shrink-0 rounded-full px-6 py-3 text-sm" disabled={idea.trim().length < 3 || phase !== "input"}>
+                    <button className="btn-primary shrink-0 rounded-lg px-5 py-2.5 text-sm" disabled={idea.trim().length < 3 || phase !== "input"}>
                       {phase === "clarifying" ? "Understanding…" : "Check my idea"}
                     </button>
                   </div>
@@ -215,8 +203,8 @@ export default function Home() {
                 </div>
 
                 {phase === "choose" && (
-                  <div className="glass solid reveal p-5">
-                    <p className="font-serif text-2xl">Which market do you mean?</p>
+                  <div className="glass reveal p-5">
+                    <p className="text-lg font-semibold tracking-tight">Which market do you mean?</p>
                     <p className="mt-1 text-sm text-muted">&ldquo;{idea}&rdquo; could mean different businesses. Pick one so we research the right companies.</p>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
                       {options.map((o) => (
@@ -226,7 +214,7 @@ export default function Home() {
                             setPhase("input");
                             run(o.query);
                           }}
-                          className="rounded-xl border border-white/10 bg-white/[.03] p-3 text-left transition hover:border-teal/50 hover:bg-teal/5"
+                          className="rounded-lg border border-line bg-surface p-3 text-left transition hover:border-line-strong hover:bg-subtle"
                         >
                           <p className="font-medium text-ink">{o.title}</p>
                           <p className="mt-0.5 text-xs leading-relaxed text-muted">{o.description}</p>
@@ -255,7 +243,7 @@ export default function Home() {
                   {EXAMPLES.map((ex) => (
                     <button
                       key={ex}
-                      className="rounded-full border border-white/10 bg-white/[.03] px-3 py-1 text-ink/85 transition hover:border-white/25 hover:text-ink"
+                      className="rounded-md border border-line bg-surface px-2.5 py-1 text-ink/80 transition hover:border-line-strong hover:text-ink"
                       onClick={() => {
                         setIdea(ex);
                         run(ex);
@@ -272,19 +260,19 @@ export default function Home() {
       </section>
 
       {!busy && (
-        <section className="mx-auto w-full max-w-4xl px-4 pb-16 pt-24 sm:px-6">
+        <section className="mx-auto w-full max-w-4xl px-4 pb-20 pt-28 sm:px-6">
           <Reveal className="text-center">
-            <p className="text-xs uppercase tracking-[.25em] text-muted">What you get</p>
-            <h2 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">A sourced pre-mortem in about a minute</h2>
+            <p className="text-sm font-medium text-muted">What you get</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">A sourced pre-mortem in about a minute</h2>
           </Reveal>
 
           <Reveal delay={0.1}>
-            <div className="glass solid mt-10 p-6 sm:p-8">
+            <div className="glass mt-10 p-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                <span className="uppercase tracking-[.2em]">Sample report · Finland</span>
+                <span className="rounded-md border border-line px-2 py-0.5 font-medium">Sample report · Finland</span>
                 <span>10-minute grocery delivery</span>
               </div>
-              <p className="mt-4 font-serif text-2xl leading-snug sm:text-3xl">
+              <p className="mt-5 text-xl font-medium leading-snug tracking-tight sm:text-2xl">
                 &ldquo;Pure 10-minute dark stores have died in Finland; only a niche, asset-light, larger-basket model can work.&rdquo;
               </p>
               <div className="mt-6 grid grid-cols-3 gap-3">
@@ -293,8 +281,8 @@ export default function Home() {
                   { v: "5", l: "died trying", c: "text-rose" },
                   { v: "5", l: "still winning", c: "text-teal" },
                 ].map((x) => (
-                  <div key={x.l} className="rounded-xl border border-white/5 bg-white/[.02] p-4">
-                    <p className={`font-serif text-4xl leading-none ${x.c}`}>{x.v}</p>
+                  <div key={x.l} className="rounded-lg border border-line p-4">
+                    <p className={`text-3xl font-semibold tabular-nums tracking-tight leading-none ${x.c}`}>{x.v}</p>
                     <p className="mt-1.5 text-xs text-muted">{x.l}</p>
                   </div>
                 ))}
@@ -307,8 +295,8 @@ export default function Home() {
                 ].map(([k, n]) => (
                   <div key={k} className="grid grid-cols-[9rem_1fr_auto] items-center gap-3 text-sm">
                     <span className="text-ink/90">{k}</span>
-                    <span className="h-2 overflow-hidden rounded-full bg-white/5">
-                      <span className="bar block h-full rounded-full bg-rose/70" style={{ width: `${(Number(n) / 5) * 100}%` }} />
+                    <span className="h-1.5 overflow-hidden rounded-full bg-subtle">
+                      <span className="bar block h-full rounded-full bg-rose" style={{ width: `${(Number(n) / 5) * 100}%` }} />
                     </span>
                     <span className="text-xs tabular-nums text-muted">{n} of 5</span>
                   </div>
@@ -319,12 +307,12 @@ export default function Home() {
                   { name: "Kavall", tag: "Funding dried up", text: "Nordic 10-minute dark stores; sold in distress, then went bankrupt.", dead: true },
                   { name: "Wolt Market", tag: "Retail partnerships", text: "Delivers from partner stores, so it never owns the shelves.", dead: false },
                 ].map((c) => (
-                  <div key={c.name} className={`rounded-xl border-l-2 bg-white/[.02] p-4 ${c.dead ? "border-rose/70" : "border-teal/70"}`}>
+                  <div key={c.name} className="rounded-lg border border-line p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-serif text-xl">{c.name}</p>
-                      <span className={`text-[10px] uppercase tracking-[.2em] ${c.dead ? "text-rose" : "text-teal"}`}>{c.dead ? "R.I.P." : "Winning"}</span>
+                      <p className="font-semibold tracking-tight">{c.name}</p>
+                      <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${c.dead ? "bg-rose/10 text-rose" : "bg-teal/10 text-teal"}`}>{c.dead ? "Shut down" : "Winning"}</span>
                     </div>
-                    <p className={`mt-1 text-xs ${c.dead ? "text-rose/90" : "text-teal/90"}`}>{c.tag}</p>
+                    <p className="mt-1 text-xs text-muted">{c.tag}</p>
                     <p className="mt-2 text-sm leading-relaxed text-ink/85">{c.text}</p>
                   </div>
                 ))}
@@ -332,11 +320,11 @@ export default function Home() {
             </div>
           </Reveal>
 
-          <div className="glass solid mt-6 grid gap-8 p-6 sm:grid-cols-3 sm:p-8">
+          <div className="mt-6 grid overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 gap-px">
             {STEPS.map((x, i) => (
-              <Reveal key={x.n} delay={0.1 + i * 0.08}>
-                <p className="font-serif text-3xl text-teal/70">{x.n}</p>
-                <h3 className="mt-2 font-semibold">{x.title}</h3>
+              <Reveal key={x.n} delay={0.1 + i * 0.08} className="bg-surface p-6">
+                <p className="font-mono text-xs text-muted">{x.n}</p>
+                <h3 className="mt-3 font-semibold tracking-tight">{x.title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted">{x.text}</p>
               </Reveal>
             ))}
@@ -344,11 +332,9 @@ export default function Home() {
         </section>
       )}
 
-      <footer className="mx-auto w-full max-w-6xl px-4 pb-10 pt-6 text-center text-xs text-muted/80 sm:px-6">
-        Powered by Keenable, Claude, CREEM and Verda · Built at Arctic Express 2026
-        <div className="mt-3">
-          <LegalLinks />
-        </div>
+      <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-6 text-xs text-muted sm:px-6">
+        <span>Powered by Keenable, Claude, CREEM and Verda</span>
+        <LegalLinks />
       </footer>
     </main>
   );
