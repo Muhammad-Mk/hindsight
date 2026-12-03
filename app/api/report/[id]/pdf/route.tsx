@@ -1,157 +1,522 @@
-import { Document, Link, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
-import type { Report } from "@/lib/report";
+import path from "node:path";
+import {
+  Document,
+  Font,
+  Link,
+  Page,
+  renderToBuffer,
+  StyleSheet,
+  Text,
+  View,
+} from "@react-pdf/renderer";
+import { normalize, type Report } from "@/lib/report";
 import { isPro, load } from "@/lib/store";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
+type Point = Report["playbook"][number];
 
-// The built-in PDF fonts only cover Western European characters; swap or drop the rest.
-const clean = (s = "") =>
-  s
-    .replace(/₹/g, "Rs ")
-    .replace(/→/g, "->")
-    .replace(/≈/g, "~")
-    .replace(/≥/g, ">=")
-    .replace(/≤/g, "<=")
-    .replace(/[^\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ\n]/g, "");
+const font = (f: string) => path.join(process.cwd(), "assets/fonts", f);
+Font.register({
+  family: "Inter",
+  fonts: [
+    { src: font("Inter-Regular.ttf") },
+    { src: font("Inter-SemiBold.ttf"), fontWeight: 600 },
+    { src: font("Inter-Bold.ttf"), fontWeight: 700 },
+  ],
+});
+Font.register({ family: "Serif", src: font("InstrumentSerif-Regular.ttf") });
+Font.registerHyphenationCallback((word) => [word]);
 
-const ink = "#141824";
+// Instrument Serif only covers Latin; anything else (₹, non-Latin names) falls back to Inter.
+const serif = (text: string) =>
+  /^[\u0000-ɏ‐-‧€]*$/.test(text) ? "Serif" : "Inter";
+
+const ink = "#13182a";
 const muted = "#5b6475";
+const line = "#e4e8ee";
 const teal = "#0f8f73";
 const rose = "#c2405a";
+const amber = "#b7791f";
 
 const s = StyleSheet.create({
-  page: { padding: "44 48 56 48", fontFamily: "Helvetica", fontSize: 10, color: ink, lineHeight: 1.45 },
-  brand: { fontSize: 9, letterSpacing: 2, color: teal, fontFamily: "Helvetica-Bold" },
-  kicker: { fontSize: 8, letterSpacing: 1.5, color: muted, marginTop: 18 },
-  title: { fontFamily: "Times-Roman", fontSize: 28, lineHeight: 1.15, marginTop: 4 },
-  summary: { marginTop: 14, padding: 14, backgroundColor: "#f2f5f7", borderRadius: 6, fontSize: 10.5 },
-  h2: { fontFamily: "Times-Roman", fontSize: 19, marginTop: 2, marginBottom: 2 },
-  h2kicker: { fontSize: 8, letterSpacing: 1.5, color: teal, marginTop: 22 },
-  card: { marginTop: 10, padding: "10 12", borderLeftWidth: 2, borderLeftStyle: "solid" },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  name: { fontFamily: "Times-Bold", fontSize: 14 },
-  meta: { fontSize: 8.5, color: muted },
-  chip: { fontSize: 8.5, marginTop: 3 },
-  claim: { flexDirection: "row", marginTop: 5 },
-  bullet: { width: 10, color: muted },
-  tag: { fontSize: 7, color: muted },
-  link: { fontSize: 8, color: teal, textDecoration: "none" },
-  archive: { marginTop: 6, padding: 8, backgroundColor: "#faf6ee", fontSize: 8.5, color: "#5a5140" },
-  step: { flexDirection: "row", marginTop: 6 },
-  stepNo: { width: 18, fontFamily: "Helvetica-Bold", color: teal },
-  price: { marginTop: 10, padding: 14, borderRadius: 6, borderWidth: 1, borderColor: "#cfe9e1", borderStyle: "solid" },
-  footer: { position: "absolute", bottom: 26, left: 48, right: 48, fontSize: 7.5, color: muted, flexDirection: "row", justifyContent: "space-between" },
+  page: {
+    padding: "40 44 60 44",
+    fontFamily: "Inter",
+    fontSize: 9.5,
+    color: ink,
+    lineHeight: 1.45,
+  },
+  brandRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  brand: { fontSize: 8.5, letterSpacing: 2.5, color: teal, fontWeight: 700 },
+  brandNote: { fontSize: 8, color: muted },
+  title: { fontSize: 30, lineHeight: 1.25, marginTop: 18 },
+  meta: { fontSize: 8.5, color: muted, marginTop: 6 },
+  verdict: {
+    marginTop: 18,
+    padding: "16 18",
+    backgroundColor: "#0f1626",
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: teal,
+  },
+  verdictKicker: {
+    fontSize: 7.5,
+    letterSpacing: 1.5,
+    color: "#7ef9d6",
+    fontWeight: 600,
+  },
+  verdictText: {
+    fontSize: 15,
+    lineHeight: 1.35,
+    color: "#ffffff",
+    fontWeight: 600,
+    marginTop: 6,
+  },
+  tiles: { flexDirection: "row", marginTop: 12, gap: 10 },
+  tile: {
+    flex: 1,
+    padding: "12 14",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: line,
+  },
+  tileLabel: {
+    fontSize: 7.5,
+    letterSpacing: 1.2,
+    color: muted,
+    fontWeight: 600,
+  },
+  tileValue: { fontSize: 24, fontWeight: 700, lineHeight: 1.2 },
+  valueRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    marginTop: 4,
+    gap: 4,
+  },
+  tileSub: { fontSize: 8, color: muted, marginTop: 2 },
+  barsBox: {
+    marginTop: 12,
+    padding: "12 14",
+    borderRadius: 8,
+    backgroundColor: "#f6f8fa",
+  },
+  barRow: { flexDirection: "row", alignItems: "center", marginTop: 7 },
+  barLabel: { width: 130, fontSize: 9, fontWeight: 600 },
+  barTrack: { flex: 1, height: 7, borderRadius: 4, backgroundColor: "#e6eaf0" },
+  barFill: { height: 7, borderRadius: 4, backgroundColor: rose },
+  barCount: { width: 50, textAlign: "right", fontSize: 8.5, color: muted },
+  summary: { marginTop: 12, fontSize: 10.5, lineHeight: 1.55 },
+  kicker: {
+    fontSize: 7.5,
+    letterSpacing: 1.8,
+    color: teal,
+    fontWeight: 600,
+    marginTop: 26,
+  },
+  h2: { fontSize: 22, lineHeight: 1.25, marginTop: 2, marginBottom: 8 },
+  card: {
+    marginTop: 9,
+    padding: "11 13 11 15",
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: line,
+    borderLeftWidth: 3,
+  },
+  cardHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+  },
+  name: { fontSize: 15, lineHeight: 1.25 },
+  pill: {
+    fontSize: 7.5,
+    fontWeight: 600,
+    lineHeight: 1,
+    padding: "3 6",
+    borderRadius: 8,
+  },
+  years: { fontSize: 8, color: muted },
+  oneLiner: { fontSize: 10.5, fontWeight: 600, marginTop: 5, lineHeight: 1.35 },
+  small: { fontSize: 8.5, color: muted, marginTop: 3 },
+  bullet: { flexDirection: "row", marginTop: 4 },
+  dot: { width: 10, color: muted },
+  ref: { fontSize: 7, color: teal, textDecoration: "none" },
+  step: { flexDirection: "row", marginTop: 9, gap: 10 },
+  stepNo: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: teal,
+    color: "#fff",
+    fontSize: 8.5,
+    fontWeight: 700,
+    textAlign: "center",
+    paddingTop: 3.5,
+  },
+  stepTitle: { fontSize: 10.5, fontWeight: 600 },
+  stepDetail: { fontSize: 9.5, color: muted, marginTop: 1 },
+  price: {
+    marginTop: 12,
+    padding: "14 16",
+    borderRadius: 8,
+    backgroundColor: "#eaf7f3",
+    borderWidth: 1,
+    borderColor: "#bfe5d9",
+  },
+  source: { flexDirection: "row", marginTop: 3, fontSize: 7.5 },
+  footer: {
+    position: "absolute",
+    bottom: 26,
+    left: 44,
+    right: 44,
+    fontSize: 7.5,
+    color: muted,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: line,
+    paddingTop: 6,
+  },
 });
 
-function Claims({ items }: { items: Claim[] }) {
+const risk = (n: number) =>
+  n >= 7
+    ? { label: "High risk", color: rose }
+    : n >= 4
+      ? { label: "Medium risk", color: amber }
+      : { label: "Low risk", color: teal };
+const known = (v?: string) => !!v && !/^(unknown|n\/a|\?)/i.test(v.trim());
+const years = (v: string) => (/^[?\s–-]*$/.test(v) ? "" : v);
+
+function Heading({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <View minPresenceAhead={90}>
+      <Text style={s.kicker}>{kicker}</Text>
+      <Text style={[s.h2, { fontFamily: serif(title) }]}>{title}</Text>
+    </View>
+  );
+}
+
+function Claims({
+  items,
+  refs,
+}: {
+  items: Claim[];
+  refs: Map<string, number>;
+}) {
   return items.map((c, i) => (
-    <View key={i} style={s.claim} wrap={false}>
-      <Text style={s.bullet}>•</Text>
-      <Text style={{ flex: 1 }}>
-        {clean(c.text)} <Text style={s.tag}>[{c.confidence}] </Text>
-        <Link src={c.source_url} style={s.link}>
-          source
+    <View key={i} style={s.bullet}>
+      <Text style={s.dot}>•</Text>
+      <Text
+        style={{ flex: 1, color: c.confidence === "inferred" ? muted : ink }}
+      >
+        {c.text}
+        {c.confidence === "inferred" && (
+          <Text style={{ fontSize: 7.5 }}> (inferred)</Text>
+        )}{" "}
+        <Link src={c.source_url} style={s.ref}>
+          [{refs.get(c.source_url)}]
         </Link>
       </Text>
     </View>
   ));
 }
 
-export async function GET(_req: Request, { params }: RouteContext<"/api/report/[id]/pdf">) {
+function Points({ items, numbered }: { items: Point[]; numbered: boolean }) {
+  return items.map((p, i) => (
+    <View key={i} style={s.step} wrap={false}>
+      <Text
+        style={
+          numbered
+            ? s.stepNo
+            : [s.stepNo, { backgroundColor: "#dff2ec", color: teal }]
+        }
+      >
+        {numbered ? i + 1 : "→"}
+      </Text>
+      <View style={{ flex: 1 }}>
+        <Text style={s.stepTitle}>{p.title}</Text>
+        {!!p.detail && <Text style={s.stepDetail}>{p.detail}</Text>}
+      </View>
+    </View>
+  ));
+}
+
+export async function GET(
+  _req: Request,
+  { params }: RouteContext<"/api/report/[id]/pdf">,
+) {
   const rec = await load((await params).id);
-  if (!rec) return Response.json({ error: "Report not found" }, { status: 404 });
-  if (!rec.paid && !(await isPro())) return Response.json({ error: "Unlock the report to download it" }, { status: 402 });
+  if (!rec)
+    return Response.json({ error: "Report not found" }, { status: 404 });
+  if (!rec.paid && !(await isPro()))
+    return Response.json(
+      { error: "Unlock the report to download it" },
+      { status: 402 },
+    );
 
-  const r = rec.report;
-  const date = new Date(rec.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const r = normalize(rec.report);
+  const market = rec.region || "Worldwide";
+  const date = new Date(rec.createdAt).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const level = risk(r.risk_score);
+  const maxKiller = Math.max(1, ...r.top_killers.map((k) => k.count));
+
+  // Number every unique source once; claims point to them as [n].
+  const refs = new Map<string, number>();
+  for (const c of [
+    ...r.dead.flatMap((d) => d.cause_of_death),
+    ...r.winners.flatMap((w) => w.what_they_did_differently),
+  ])
+    if (!refs.has(c.source_url)) refs.set(c.source_url, refs.size + 1);
+
   const doc = (
-    <Document title={`Hindsight: ${clean(rec.idea)}`} author="Hindsight">
+    <Document title={`Hindsight: ${rec.idea}`} author="Hindsight">
       <Page size="A4" style={s.page}>
-        <Text style={s.brand}>HINDSIGHT</Text>
-        <Text style={s.kicker}>PRE-MORTEM FOR</Text>
-        <Text style={s.title}>{clean(rec.idea)}</Text>
-        <Text style={s.meta}>Generated {date}</Text>
-        <Text style={s.summary}>{clean(r.summary)}</Text>
+        <View style={s.brandRow}>
+          <Text style={s.brand}>HINDSIGHT</Text>
+          <Text style={s.brandNote}>Pre-mortem report</Text>
+        </View>
+        <Text style={[s.title, { fontFamily: serif(rec.idea) }]}>
+          {rec.idea}
+        </Text>
+        <Text style={s.meta}>
+          Market: {market} · Generated {date}
+        </Text>
 
-        <Text style={s.h2kicker}>THE GRAVEYARD</Text>
-        <Text style={s.h2}>Why they died</Text>
+        {!!r.verdict && (
+          <View style={s.verdict} wrap={false}>
+            <Text style={s.verdictKicker}>THE VERDICT</Text>
+            <Text style={s.verdictText}>{r.verdict}</Text>
+          </View>
+        )}
+
+        <View style={s.tiles} wrap={false}>
+          {r.risk_score > 0 && (
+            <View style={s.tile}>
+              <Text style={s.tileLabel}>RISK SCORE</Text>
+              <View style={s.valueRow}>
+                <Text style={[s.tileValue, { color: level.color }]}>
+                  {r.risk_score}
+                </Text>
+                <Text style={{ fontSize: 12, color: muted, marginBottom: 4 }}>
+                  /10
+                </Text>
+              </View>
+              <Text style={[s.tileSub, { color: level.color }]}>
+                {level.label}
+              </Text>
+            </View>
+          )}
+          <View style={s.tile}>
+            <Text style={s.tileLabel}>DIED TRYING</Text>
+            <Text style={[s.tileValue, { color: rose, marginTop: 4 }]}>
+              {r.dead.length}
+            </Text>
+            <Text style={s.tileSub}>companies shut down</Text>
+          </View>
+          <View style={s.tile}>
+            <Text style={s.tileLabel}>STILL WINNING</Text>
+            <Text style={[s.tileValue, { color: teal, marginTop: 4 }]}>
+              {r.winners.length}
+            </Text>
+            <Text style={s.tileSub}>companies thriving</Text>
+          </View>
+        </View>
+
+        {r.top_killers.length > 0 && (
+          <View style={s.barsBox} wrap={false}>
+            <Text style={s.tileLabel}>WHAT KILLS COMPANIES HERE</Text>
+            {r.top_killers.map((k) => (
+              <View key={k.cause} style={s.barRow}>
+                <Text style={s.barLabel}>{k.cause}</Text>
+                <View style={s.barTrack}>
+                  <View
+                    style={[
+                      s.barFill,
+                      { width: `${(k.count / maxKiller) * 100}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={s.barCount}>
+                  {k.count} of {r.dead.length}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <Text style={s.summary}>{r.summary}</Text>
+
+        <Heading kicker="THE GRAVEYARD" title="Why they died" />
         {r.dead.map((d) => {
           const snap = rec.snapshots.find((x) => x.company === d.name);
           return (
-            <View key={d.name} style={[s.card, { borderLeftColor: rose }]} wrap={false}>
-              <View style={s.row}>
-                <Text style={s.name}>{clean(d.name)}</Text>
-                <Text style={s.meta}>{clean([d.domain, /^[?\s–-]*$/.test(d.years) ? "" : d.years].filter(Boolean).join("  ·  "))}</Text>
+            <View
+              key={d.name}
+              style={[s.card, { borderLeftColor: rose }]}
+              wrap={false}
+            >
+              <View style={s.cardHead}>
+                <View style={s.nameRow}>
+                  <Text style={[s.name, { fontFamily: serif(d.name) }]}>
+                    {d.name}
+                  </Text>
+                  {!!d.killer && (
+                    <Text
+                      style={[
+                        s.pill,
+                        { backgroundColor: "#fdecef", color: rose },
+                      ]}
+                    >
+                      {d.killer}
+                    </Text>
+                  )}
+                  {known(d.raised) && (
+                    <Text
+                      style={[
+                        s.pill,
+                        { backgroundColor: "#eef1f5", color: muted },
+                      ]}
+                    >
+                      raised {d.raised}
+                    </Text>
+                  )}
+                </View>
+                <Text style={s.years}>{years(d.years)}</Text>
               </View>
-              {!/^unknown/i.test(d.old_pricing) && <Text style={[s.chip, { color: rose }]}>Old pricing: {clean(d.old_pricing)}</Text>}
+              {!!d.one_liner && <Text style={s.oneLiner}>{d.one_liner}</Text>}
+              {known(d.old_pricing) && (
+                <Text style={s.small}>Old pricing: {d.old_pricing}</Text>
+              )}
               {snap && (
-                <Text style={s.archive}>
-                  Archived homepage ({snap.as_of.slice(0, 10)}): {clean(snap.excerpt.slice(0, 400))}…
+                <Text style={s.small}>
+                  Archived homepage ({snap.as_of.slice(0, 10)}): “
+                  {snap.excerpt.slice(0, 220).replace(/\s+/g, " ")}…”
                 </Text>
               )}
-              <Claims items={d.cause_of_death} />
+              <Claims items={d.cause_of_death} refs={refs} />
             </View>
           );
         })}
 
-        <Text style={s.h2kicker} break>
-          THE SURVIVORS
-        </Text>
-        <Text style={s.h2}>Why they won</Text>
+        <Heading kicker="THE SURVIVORS" title="Why they won" />
         {r.winners.map((w) => (
-          <View key={w.name} style={[s.card, { borderLeftColor: teal }]} wrap={false}>
-            <View style={s.row}>
-              <Text style={s.name}>{clean(w.name)}</Text>
-              <Text style={s.meta}>{clean(w.domain)}</Text>
+          <View
+            key={w.name}
+            style={[s.card, { borderLeftColor: teal }]}
+            wrap={false}
+          >
+            <View style={s.cardHead}>
+              <View style={s.nameRow}>
+                <Text style={[s.name, { fontFamily: serif(w.name) }]}>
+                  {w.name}
+                </Text>
+                {!!w.edge && (
+                  <Text
+                    style={[
+                      s.pill,
+                      { backgroundColor: "#dff2ec", color: teal },
+                    ]}
+                  >
+                    {w.edge}
+                  </Text>
+                )}
+              </View>
+              <Text style={s.years}>{w.domain}</Text>
             </View>
-            <Text style={[s.chip, { color: teal }]}>Pricing today: {clean(w.pricing_today)}</Text>
-            <Claims items={w.what_they_did_differently} />
+            {!!w.one_liner && <Text style={s.oneLiner}>{w.one_liner}</Text>}
+            {known(w.pricing_today) && (
+              <Text style={s.small}>Pricing today: {w.pricing_today}</Text>
+            )}
+            <Claims items={w.what_they_did_differently} refs={refs} />
           </View>
         ))}
 
-        <Text style={s.h2kicker} break>
-          YOUR MOVE
-        </Text>
-        <Text style={s.h2}>Your playbook</Text>
-        {r.playbook.map((p, i) => (
-          <View key={i} style={s.step} wrap={false}>
-            <Text style={s.stepNo}>{i + 1}.</Text>
-            <Text style={{ flex: 1 }}>{clean(p)}</Text>
-          </View>
-        ))}
+        <Heading kicker="YOUR MOVE" title="Your playbook" />
+        <Points items={r.playbook} numbered />
 
-        <Text style={s.h2kicker}>OPEN GROUND</Text>
-        <Text style={s.h2}>Where to beat the winners</Text>
-        {r.beat_the_winners.map((p, i) => (
-          <View key={i} style={s.claim} wrap={false}>
-            <Text style={s.bullet}>•</Text>
-            <Text style={{ flex: 1 }}>{clean(p)}</Text>
-          </View>
-        ))}
+        <Heading kicker="OPEN GROUND" title="Where to beat the winners" />
+        <Points items={r.beat_the_winners} numbered={false} />
 
-        <Text style={s.h2kicker}>SUGGESTED PRICING</Text>
-        <View style={s.price} wrap={false}>
-          <Text style={s.name}>{clean(r.suggested_pricing.product_name)}</Text>
-          <Text style={{ fontSize: 22, fontFamily: "Helvetica-Bold", marginTop: 4 }}>
-            €{r.suggested_pricing.price_eur}{" "}
-            <Text style={{ fontSize: 10, fontFamily: "Helvetica", color: muted }}>
-              {r.suggested_pricing.billing === "monthly" ? "per month" : "one-time"}
+        <View wrap={false}>
+          <Heading kicker="WHAT TO CHARGE" title="Suggested pricing" />
+          <View style={s.price}>
+            <Text style={{ fontSize: 11, fontWeight: 600 }}>
+              {r.suggested_pricing.product_name}
             </Text>
-          </Text>
-          <Text style={{ marginTop: 6, color: muted }}>{clean(r.suggested_pricing.why)}</Text>
+            <View style={s.valueRow}>
+              <Text
+                style={{
+                  fontSize: 26,
+                  fontWeight: 700,
+                  color: teal,
+                  lineHeight: 1.2,
+                }}
+              >
+                €{r.suggested_pricing.price_eur}
+              </Text>
+              <Text style={{ fontSize: 10, color: muted, marginBottom: 6 }}>
+                {r.suggested_pricing.billing === "monthly"
+                  ? "per month"
+                  : "one-time"}
+              </Text>
+            </View>
+            <Text style={{ marginTop: 6, color: muted }}>
+              {r.suggested_pricing.why}
+            </Text>
+          </View>
         </View>
 
+        <Heading kicker="EVIDENCE" title="Sources" />
+        {[...refs].map(([url, n]) => (
+          <View key={url} style={s.source}>
+            <Text style={{ width: 22, color: muted }}>[{n}]</Text>
+            <Link
+              src={url}
+              style={{ flex: 1, color: teal, textDecoration: "none" }}
+            >
+              {url}
+            </Link>
+          </View>
+        ))}
+
         <View style={s.footer} fixed>
-          <Text>Hindsight · research by Keenable · analysis by Claude</Text>
-          <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
+          <Text>Hindsight · {rec.idea}</Text>
+          <Text
+            render={({ pageNumber, totalPages }) =>
+              `page ${pageNumber} / ${totalPages}`
+            }
+          />
         </View>
       </Page>
     </Document>
   );
 
   const pdf = await renderToBuffer(doc);
-  const slug = rec.idea.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "report";
+  const slug =
+    rec.idea
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 50) || "report";
   return new Response(new Uint8Array(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="hindsight-${slug}.pdf"` },
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="hindsight-${slug}.pdf"`,
+    },
   });
 }
