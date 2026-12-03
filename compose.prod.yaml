@@ -1,0 +1,26 @@
+# Production on a server: put DOMAIN=<your host> in .env next to this file, keys in .env.local, then
+#   docker compose -f compose.prod.yaml up -d --build
+# Caddy serves HTTPS with an automatic Let's Encrypt certificate and proxies to the app.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env.local
+    volumes:
+      - data:/app/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - app
+volumes:
+  data:
+  caddy:
