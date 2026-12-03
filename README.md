@@ -22,6 +22,24 @@ docker build -t hindsight .
 docker run --env-file .env.local -p 3000:3000 -v hindsight-data:/app/data hindsight
 ```
 
+## Deploy (Verda CPU instance)
+
+The live app runs on a Verda CPU instance (4 vCPU, 16 GB, FIN-01) with Docker and Caddy, which serves HTTPS automatically.
+
+First time on a fresh Ubuntu server: install Docker, open ports 22/80/443, clone this repo to `/opt/hindsight`, put the keys in `.env.local` and `DOMAIN=<hostname>` in `.env`, then:
+
+```bash
+docker compose -f compose.prod.yaml up -d --build
+```
+
+Ship an update:
+
+```bash
+ssh root@<server> 'cd /opt/hindsight && git pull && docker compose -f compose.prod.yaml up -d --build'
+```
+
+Reports and Pro passes live in the `data` Docker volume, so they survive rebuilds.
+
 ## How it works
 
 | File | Purpose |
