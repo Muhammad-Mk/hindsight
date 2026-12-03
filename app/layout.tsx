@@ -33,7 +33,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
-        <Toaster theme="dark" position="top-center" richColors closeButton duration={6000} />
+        <Toaster
+          theme="dark"
+          position="top-center"
+          duration={6000}
+          toastOptions={{
+            unstyled: true,
+            classNames: {
+              toast: "toast",
+              title: "text-sm font-medium text-ink",
+              description: "mt-0.5 text-[13px] leading-snug text-muted",
+              icon: "toast-icon",
+            },
+          }}
+        />
       </body>
     </html>
   );
