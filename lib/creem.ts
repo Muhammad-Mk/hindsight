@@ -21,3 +21,17 @@ export function verifySignature(rawBody: string, signature: string | null): bool
   const given = Buffer.from(signature);
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
+
+// Fallback for when the webhook can't reach us (e.g. local dev): ask CREEM whether this checkout
+// completed for this report. Matching request_id stops one payment unlocking another report.
+export async function checkoutPaid(checkoutId: string, reportId: string): Promise<boolean> {
+  const res = await fetch(`${BASE}/checkouts?checkout_id=${encodeURIComponent(checkoutId)}`, {
+    headers: { "x-api-key": process.env.CREEM_API_KEY ?? "" },
+  });
+  if (!res.ok) {
+    console.warn(`CREEM checkout lookup ${res.status}: ${await res.text()}`);
+    return false;
+  }
+  const c = await res.json();
+  return c.status === "completed" && (c.request_id === reportId || c.metadata?.reportId === reportId);
+}

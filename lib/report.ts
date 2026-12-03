@@ -80,20 +80,21 @@ async function snapshotOf(company: string, domain: string, shutdownYear: number)
 
 export async function buildReport(idea: string, emit: (e: Progress) => void = () => {}) {
   emit({ type: "stage", stage: "search" });
-  const [dead, postmortems, winners] = await Promise.all([
-    search(`${idea} startup shut down`),
-    search(`${idea} startup post-mortem why it failed`),
-    search(`${idea} market leader company pricing`),
+  const [dead, postmortems, winners, rivals] = await Promise.all([
+    search(`${idea} startup shut down`, 10),
+    search(`${idea} startup post-mortem why it failed`, 10),
+    search(`${idea} market leader company pricing`, 10),
+    search(`${idea} top startups competitors alternatives`, 10),
   ]);
   const seen = new Set<string>();
-  const sources = [...dead, ...postmortems, ...winners].filter((r) => !seen.has(r.url) && seen.add(r.url));
+  const sources = [...dead, ...postmortems, ...winners, ...rivals].filter((r) => !seen.has(r.url) && seen.add(r.url));
   emit({ type: "sources", items: sources.map(({ title, url }) => ({ title, url })) });
   emit({ type: "stage", stage: "pick" });
-  const results = `Shutdown news:\n${fmt(dead)}\n\nPost-mortems:\n${fmt(postmortems)}\n\nLeaders:\n${fmt(winners)}`;
+  const results = `Shutdown news:\n${fmt(dead)}\n\nPost-mortems:\n${fmt(postmortems)}\n\nLeaders:\n${fmt(winners)}\n\nCompetitors:\n${fmt(rivals)}`;
 
   const picks = await ask(
     Picks,
-    `Startup idea: "${idea}".\nFrom these web search results, pick 2-3 companies that tried this and shut down (with their own website domain and shutdown year) and 2-3 companies that succeeded at it. Only pick companies the results support.\n\n${results}`,
+    `Startup idea: "${idea}".\nFrom these web search results, pick 5 companies that tried this and shut down (with their own website domain and shutdown year) and 5 companies that succeeded at it. Use your own knowledge to fill gaps. If fewer than 5 companies tried this exact idea, fill the list with the closest real startups that died (same business model, category or customers). Only name real companies; never invent one.\n\n${results}`,
     "low",
   );
   emit({ type: "companies", dead: picks.dead, winners: picks.winners });
@@ -128,7 +129,7 @@ Winners' websites today:
 ${winnerPages.map((p) => `## ${p.url}\n${(p.content ?? "").slice(0, 3000)}`).join("\n\n") || "(none available)"}
 
 Write the report. Dead companies: ${picks.dead.map((d) => `${d.name} (${d.domain})`).join(", ")}. Winners: ${picks.winners.map((w) => `${w.name} (${w.domain})`).join(", ")}. Use these domains.
-Every claim needs a source_url taken from the material above, and confidence "confirmed" only if a source states it, otherwise "inferred". Old pricing comes from the archived pages ("unknown" if absent). The playbook is 5 concrete steps; beat_the_winners lists gaps today's winners leave open; suggested_pricing is what this founder should charge.`,
+Every claim needs a source_url taken from the material above, and confidence "confirmed" only if a source states it, otherwise "inferred". Give each company 2-4 claims. "years" is short, like "2019–2022" (use "?" for an unknown year). Old pricing comes from the archived pages or sources ("unknown" if absent). The playbook is 5 concrete steps; beat_the_winners lists gaps today's winners leave open; suggested_pricing is what this founder should charge.`,
     "medium",
   );
 

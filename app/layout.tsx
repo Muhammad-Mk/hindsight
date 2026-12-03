@@ -25,6 +25,14 @@ export const metadata: Metadata = {
   description: "See who died trying your startup idea, who won, and how to do better.",
 };
 
+function ToastIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -35,14 +43,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Toaster
           theme="dark"
-          position="top-center"
+          position="bottom-right"
+          offset={24}
           duration={6000}
+          icons={{
+            success: <ToastIcon d="M5 10.5l3.2 3.2L15 7" />,
+            error: <ToastIcon d="M7 7l6 6M13 7l-6 6" />,
+            info: <ToastIcon d="M10 9v5M10 6.5v.01" />,
+            loading: <span className="toast-spinner" />,
+          }}
           toastOptions={{
             unstyled: true,
             classNames: {
               toast: "toast",
-              title: "text-sm font-medium text-ink",
-              description: "mt-0.5 text-[13px] leading-snug text-muted",
+              title: "text-[14px] font-medium leading-5 text-ink",
+              description: "mt-0.5 text-[13px] leading-5 text-muted",
               icon: "toast-icon",
             },
           }}

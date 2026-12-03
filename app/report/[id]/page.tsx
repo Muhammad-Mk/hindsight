@@ -12,7 +12,6 @@ type Data = {
   paid: boolean;
   snapshots: Snapshot[];
   report: Partial<Report> & Pick<Report, "summary" | "dead" | "winners">;
-  locked?: { dead: number; winners: number };
 };
 
 const month = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
@@ -86,8 +85,11 @@ export default function ReportPage() {
     let stop = false;
     let wasUnpaid = false;
     // Back from CREEM checkout: show progress until the webhook marks the report paid.
-    if (new URLSearchParams(window.location.search).has("checkout_id"))
+    const checkoutId = new URLSearchParams(window.location.search).get("checkout_id");
+    if (checkoutId) {
       toast.loading("Confirming your payment…", { id: "payment" });
+      fetch(`/api/report/${id}/confirm`, { method: "POST", body: JSON.stringify({ checkout_id: checkoutId }) }).catch(() => {});
+    }
     async function tick() {
       const res = await fetch(`/api/report/${id}`).catch(() => null);
       const json = await res?.json().catch(() => null);
@@ -134,7 +136,7 @@ export default function ReportPage() {
 
   if (error) return shell(<p className="glass p-6 text-rose">{error}</p>);
   if (!data) return shell(<p className="pt-20 text-center font-serif text-2xl text-muted">Exhuming your report…</p>);
-  const { report, snapshots, paid, locked } = data;
+  const { report, snapshots, paid } = data;
 
   return shell(
     <div className="flex flex-col gap-16">
@@ -150,7 +152,7 @@ export default function ReportPage() {
         <Reveal>
           <Heading kicker="The graveyard" title="Why they died" />
         </Reveal>
-        <div className="flex flex-col gap-8">
+        <div className="grid gap-5 md:grid-cols-2">
           {report.dead.length === 0 && (
             <p className="glass p-6 text-ink/85">
               No shutdowns found for this idea. That can mean open ground, or that the idea is new or described too broadly. Try a more
@@ -160,10 +162,10 @@ export default function ReportPage() {
           {report.dead.map((d, i) => {
             const snap = snapshots.find((s) => s.company === d.name);
             return (
-              <Reveal key={d.name} delay={0.1 + i * 0.12}>
-                <div className={snap ? "grid gap-5 md:grid-cols-[1.05fr_1fr]" : ""}>
+              <Reveal key={d.name} delay={0.1 + i * 0.08} className={snap ? "md:col-span-2" : ""}>
+                <div className={snap ? "grid gap-5 md:grid-cols-[1.05fr_1fr]" : "h-full"}>
                   {snap && <Archive snap={snap} name={d.name} />}
-                  <div className="glass relative overflow-hidden p-6">
+                  <div className="glass relative h-full overflow-hidden p-6">
                     <span className="absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b from-rose/70 to-transparent" />
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -171,13 +173,13 @@ export default function ReportPage() {
                         <h3 className="font-serif text-3xl">{d.name}</h3>
                         <span className="rounded-full border border-rose/30 px-2 py-0.5 text-[10px] tracking-[.25em] text-rose/90">R.I.P.</span>
                       </div>
-                      <span className="text-xs tracking-[.2em] text-muted">{d.years}</span>
+                      {!/^[?\s–-]*$/.test(d.years) && <span className="text-xs tracking-[.2em] text-muted">{d.years}</span>}
                     </div>
                     {!/^unknown/i.test(d.old_pricing) && (
                       <p className="mt-3 inline-block rounded-full bg-rose/10 px-3 py-1 text-xs text-rose">Old pricing: {d.old_pricing}</p>
                     )}
                     <div className="mt-5">
-                      <Claims items={d.cause_of_death} wide={!snap} />
+                      <Claims items={d.cause_of_death} />
                     </div>
                   </div>
                 </div>
@@ -191,9 +193,9 @@ export default function ReportPage() {
         <Reveal>
           <Heading kicker="The survivors" title="Why they won" />
         </Reveal>
-        <div className={`grid gap-5 ${report.winners.length > 1 ? "md:grid-cols-2" : ""}`}>
+        <div className="grid gap-5 md:grid-cols-2">
           {report.winners.map((w, i) => (
-            <Reveal key={w.name} delay={0.1 + i * 0.1}>
+            <Reveal key={w.name} delay={0.1 + i * 0.08}>
               <Tilt className="glass h-full p-6">
                 <div className="lift">
                   <div className="flex items-center justify-between gap-3">
@@ -205,7 +207,7 @@ export default function ReportPage() {
                   </div>
                   <p className="mt-2 inline-block rounded-full bg-teal/10 px-3 py-1 text-xs text-teal">Pricing today: {w.pricing_today}</p>
                   <div className="mt-5">
-                    <Claims items={w.what_they_did_differently} wide={report.winners.length === 1} />
+                    <Claims items={w.what_they_did_differently} />
                   </div>
                 </div>
               </Tilt>
@@ -289,11 +291,9 @@ export default function ReportPage() {
                 </svg>
                 <h2 className="mt-3 font-serif text-3xl">Unlock the full pre-mortem</h2>
                 <ul className="mx-auto mt-4 w-fit space-y-1.5 text-left text-sm text-ink/90">
-                  {!!locked?.dead && <li className="flex items-center gap-2"><Check /> {locked.dead} more failed {locked.dead === 1 ? "company" : "companies"}</li>}
-                  {!!locked?.winners && <li className="flex items-center gap-2"><Check /> {locked.winners} more {locked.winners === 1 ? "winner" : "winners"}</li>}
-                  <li className="flex items-center gap-2"><Check /> Your 5-step playbook</li>
+                  <li className="flex items-center gap-2"><Check /> Your 5-step playbook to win this market</li>
                   <li className="flex items-center gap-2"><Check /> Where to beat today&apos;s winners</li>
-                  <li className="flex items-center gap-2"><Check /> Suggested pricing</li>
+                  <li className="flex items-center gap-2"><Check /> Suggested pricing, with the reasoning</li>
                 </ul>
                 <button onClick={unlock} disabled={paying} className="btn-primary mt-6 w-full rounded-full px-5 py-3">
                   {paying ? "Opening secure checkout…" : "Unlock for €9"}
