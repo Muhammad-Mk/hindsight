@@ -136,6 +136,13 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-geist-s
   border-top-color: var(--blue); animation: toast-spin .8s linear infinite; }
 @keyframes toast-spin { to { transform: rotate(360deg); } }
 
+/* Long-form legal pages */
+.legal h2 { margin-top: 2.25rem; font-family: var(--font-instrument-serif), serif; font-size: 1.75rem; line-height: 1.2; color: var(--ink); }
+.legal p, .legal li { margin-top: .75rem; line-height: 1.7; color: rgba(232,237,247,.82); }
+.legal ul { margin-top: .5rem; padding-left: 1.25rem; list-style: disc; }
+.legal li::marker { color: var(--muted); }
+.legal b { color: var(--ink); font-weight: 600; }
+
 /* ---------- Motion ---------- */
 .gauge { transition: stroke-dashoffset 1.4s cubic-bezier(.2,.7,.2,1); animation: gauge-in 1.4s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes gauge-in { from { stroke-dashoffset: 264; } }

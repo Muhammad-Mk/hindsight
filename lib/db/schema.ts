@@ -16,6 +16,7 @@ export const users = pgTable("user", {
   role: text("role"), // founder | investor | accelerator | other
   country: text("country"),
   creemCustomerId: text("creemCustomerId"),
+  passwordHash: text("passwordHash"), // only for email + password accounts (scrypt)
   createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -70,6 +71,11 @@ export const reports = pgTable(
     report: jsonb("report").$type<Report>().notNull(),
     snapshots: jsonb("snapshots").$type<Snapshot[]>().notNull().default([]),
     legacyUnlocked: boolean("legacyUnlocked").notNull().default(false),
+    // What the research cost us: model tokens, Keenable requests and the total in US cents.
+    inputTokens: integer("inputTokens").notNull().default(0),
+    outputTokens: integer("outputTokens").notNull().default(0),
+    keenableRequests: integer("keenableRequests").notNull().default(0),
+    costCents: integer("costCents").notNull().default(0),
     createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("report_user_idx").on(t.userId, t.createdAt)],
@@ -112,4 +118,15 @@ export const subscriptions = pgTable(
     updatedAt: timestamp("updatedAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("subscription_user_idx").on(t.userId)],
+);
+
+// Fixed-window request counters (rate limits and daily quotas), shared by every app instance.
+export const rateLimits = pgTable(
+  "rate_limit",
+  {
+    key: text("key").notNull(),
+    windowStart: timestamp("windowStart", { mode: "date", withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { auth, unauthorized } from "@/lib/auth";
 import { createCheckout } from "@/lib/creem";
+import { HOUR, hit, tooMany } from "@/lib/limits";
 import { activeSubscription, canView, createOrder, getReport } from "@/lib/store";
 
 const Body = z.object({ plan: z.enum(["report", "pro"]).default("report"), id: z.string().max(64).optional() });
@@ -10,6 +11,8 @@ export async function POST(req: Request) {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return unauthorized();
+  const limit = await hit(`checkout:${userId}`, 20, HOUR);
+  if (!limit.ok) return tooMany("Too many checkout attempts. Please wait a few minutes.", limit.resetAt);
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Invalid request" }, { status: 400 });
   const { plan, id } = body.data;

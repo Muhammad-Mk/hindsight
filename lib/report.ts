@@ -99,7 +99,11 @@ export type Progress =
   | { type: "done"; id: string }
   | { type: "error"; message: string };
 
-async function ask<T extends z.ZodType>(schema: T, prompt: string, effort: "low" | "medium" | "high") {
+// Tokens and Keenable requests one research run used, so its cost can be recorded.
+export type Usage = { inputTokens: number; outputTokens: number; keenableRequests: number };
+const newUsage = (): Usage => ({ inputTokens: 0, outputTokens: 0, keenableRequests: 0 });
+
+async function ask<T extends z.ZodType>(schema: T, prompt: string, effort: "low" | "medium" | "high", usage: Usage = newUsage()) {
   const res = await new Anthropic().beta.messages.parse({
     model: MODEL,
     max_tokens: 16000,
@@ -108,6 +112,8 @@ async function ask<T extends z.ZodType>(schema: T, prompt: string, effort: "low"
     output_config: { effort, format: betaZodOutputFormat(schema) },
     messages: [{ role: "user", content: prompt }],
   });
+  usage.inputTokens += res.usage.input_tokens + (res.usage.cache_creation_input_tokens ?? 0) + (res.usage.cache_read_input_tokens ?? 0);
+  usage.outputTokens += res.usage.output_tokens;
   if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error(`Claude returned no report (${res.stop_reason})`);
   return res.parsed_output as z.infer<T>;
 }
@@ -138,6 +144,7 @@ async function snapshotOf(company: string, domain: string, shutdownYear: number)
 export async function buildReport(idea: string, region: string, emit: (e: Progress) => void = () => {}) {
   const where = region && region !== "Worldwide" ? ` ${region}` : "";
   const scope = where ? `Focus on companies that operated in ${region}; fill gaps with the closest international examples.` : "Look worldwide.";
+  const usage = newUsage();
   emit({ type: "stage", stage: "search" });
   const [dead, postmortems, winners, rivals] = await Promise.all([
     search(`${idea}${where} startup shut down`, 10),
@@ -155,6 +162,7 @@ export async function buildReport(idea: string, region: string, emit: (e: Progre
     Picks,
     `Startup idea: "${idea}". Market: ${region || "Worldwide"}. ${scope}\nFrom these web search results, pick 5 companies that tried this and shut down (with their own website domain and shutdown year) and 5 companies that succeeded at it. Use your own knowledge to fill gaps. If fewer than 5 companies tried this exact idea, fill the list with the closest real startups that died (same business model, category or customers). Only name real companies; never invent one.\n\n${results}`,
     "low",
+    usage,
   );
   emit({ type: "companies", dead: picks.dead, winners: picks.winners });
   emit({ type: "stage", stage: "archive" });
@@ -202,7 +210,10 @@ Write for busy founders who skim. Keep every field short and concrete:
 - beat_the_winners: 3-5 gaps today's winners leave open, each a title (max 6 words) and a detail (max 25 words).
 - suggested_pricing: what this founder should charge, with a 1-2 sentence why.`,
     "medium",
+    usage,
   );
 
-  return { report, snapshots: found };
+  // 4 searches, one live read per winner, one archive read per snapshot found (listing snapshots is free).
+  usage.keenableRequests += 4 + picks.winners.length + found.length;
+  return { report, snapshots: found, usage };
 }

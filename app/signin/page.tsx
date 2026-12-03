@@ -9,129 +9,156 @@ type Provider = { id: string; name: string; type: string };
 
 // Only same-site paths are allowed as a return address (no open redirects).
 const safePath = (p: string | null) => (p && p.startsWith("/") && !p.startsWith("//") ? p : "/dashboard");
+const callbackUrl = () => safePath(new URLSearchParams(window.location.search).get("callbackUrl"));
 
 const ERRORS: Record<string, string> = {
-  OAuthAccountNotLinked: "That email is already linked to another sign-in method. Use the one you signed up with.",
+  OAuthAccountNotLinked: "That email already has a Hindsight account. Sign in with your email and password.",
   AccessDenied: "Sign-in was cancelled.",
   Verification: "That sign-in link has expired or was already used. Request a new one.",
 };
 
-function ProviderIcon({ id }: { id: string }) {
-  if (id === "google")
-    return (
-      <svg className="size-5" viewBox="0 0 24 24" aria-hidden>
-        <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.1 14.7 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4 9.6-9.8 0-.7-.1-1.2-.2-1.7H12z" />
-      </svg>
-    );
-  if (id === "github")
-    return (
-      <svg className="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.6.5.1.7-.2.7-.5v-1.9c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.5 9.5 0 015 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10.1 10.1 0 0022 12.2C22 6.6 17.5 2 12 2z" />
-      </svg>
-    );
-  return null;
+const field =
+  "w-full rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm outline-none transition placeholder:text-muted/60 focus:border-teal/50";
+
+function GitHubIcon() {
+  return (
+    <svg className="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.6.5.1.7-.2.7-.5v-1.9c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.5 9.5 0 015 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10.1 10.1 0 0022 12.2C22 6.6 17.5 2 12 2z" />
+    </svg>
+  );
 }
 
 export default function SignIn() {
-  const [providers, setProviders] = useState<Record<string, Provider> | null>(null);
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const err = new URLSearchParams(window.location.search).get("error");
+    const q = new URLSearchParams(window.location.search);
+    const err = q.get("error");
     if (err) toast.error("Couldn't sign you in", { description: ERRORS[err] ?? "Please try again." });
-    getProviders().then((p) => setProviders((p as Record<string, Provider>) ?? {}));
+    getProviders().then((p) => setProviders(Object.values((p as Record<string, Provider>) ?? {}).filter((x) => x.type === "oauth" || x.type === "oidc")));
   }, []);
 
-  const oauth = Object.values(providers ?? {}).filter((p) => p.type === "oauth" || p.type === "oidc");
-  const emailProvider = Object.values(providers ?? {}).find((p) => p.type === "email");
-  const callbackUrl = () => safePath(new URLSearchParams(window.location.search).get("callbackUrl"));
-
-  async function sendLink(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!emailProvider) return;
-    setBusy("email");
-    const res = await signIn(emailProvider.id, { email, callbackUrl: callbackUrl(), redirect: false });
-    setBusy(null);
-    if (res?.error) toast.error("Couldn't send the link", { description: "Check the address and try again." });
-    else setSent(true);
+    setBusy(true);
+    setError("");
+    const res = await fetch(`/api/account/${mode === "signup" ? "signup" : "login"}`, {
+      method: "POST",
+      body: JSON.stringify(mode === "signup" ? form : { email: form.email, password: form.password }),
+    }).catch(() => null);
+    const j = await res?.json().catch(() => ({}));
+    if (res?.ok) {
+      toast.success(mode === "signup" ? "Welcome to Hindsight" : "Signed in");
+      window.location.assign(callbackUrl());
+      return;
+    }
+    setError(j?.error ?? "Something went wrong. Please try again.");
+    setBusy(false);
   }
 
+  const signup = mode === "signup";
   return (
     <AppShell>
-      <div className="mx-auto max-w-md pt-10">
+      <div className="mx-auto max-w-md pt-8">
         <div className="glass solid p-8">
-          <h1 className="font-serif text-4xl tracking-tight">Welcome to Hindsight</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted">Sign in to run reports, keep your history and manage your plan. New here? Signing in creates your free account.</p>
+          <h1 className="font-serif text-4xl tracking-tight">{signup ? "Create your account" : "Welcome back"}</h1>
+          <p className="mt-2 text-sm text-muted">
+            {signup ? "Free to start. Research your first idea in about a minute." : "Sign in to run reports, see your history and manage your plan."}
+          </p>
 
-          {providers === null ? (
-            <div className="mt-8 space-y-3">
-              <div className="h-12 animate-pulse rounded-xl bg-white/5" />
-              <div className="h-12 animate-pulse rounded-xl bg-white/5" />
-            </div>
-          ) : sent ? (
-            <div className="mt-8 rounded-xl border border-teal/30 bg-teal/5 p-5">
-              <p className="font-medium text-ink">Check your inbox</p>
-              <p className="mt-1 text-sm text-muted">
-                We sent a sign-in link to <span className="text-ink">{email}</span>. It expires in 24 hours.
+          <div role="tablist" className="mt-6 grid grid-cols-2 rounded-full border border-white/10 p-1 text-sm">
+            {(["signin", "signup"] as const).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => {
+                  setMode(m);
+                  setError("");
+                }}
+                className={`rounded-full py-2 transition ${mode === m ? "bg-white/10 text-ink" : "text-muted hover:text-ink"}`}
+              >
+                {m === "signin" ? "Sign in" : "Create account"}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            {signup && (
+              <label className="block space-y-1.5 text-sm">
+                <span className="text-muted">Name</span>
+                <input className={field} required maxLength={80} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </label>
+            )}
+            <label className="block space-y-1.5 text-sm">
+              <span className="text-muted">Email</span>
+              <input
+                className={field}
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                placeholder="you@company.com"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </label>
+            <label className="block space-y-1.5 text-sm">
+              <span className="text-muted">Password</span>
+              <input
+                className={field}
+                type="password"
+                required
+                minLength={signup ? 8 : undefined}
+                maxLength={128}
+                autoComplete={signup ? "new-password" : "current-password"}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+              {signup && <span className="block text-xs text-muted">At least 8 characters.</span>}
+            </label>
+            {error && (
+              <p role="alert" className="rounded-xl border border-rose/30 bg-rose/5 px-4 py-3 text-sm text-rose">
+                {error}
               </p>
-            </div>
-          ) : (
-            <div className="mt-8 space-y-3">
-              {oauth.map((p) => (
+            )}
+            <button disabled={busy} className="btn-primary w-full rounded-xl px-4 py-3 text-sm">
+              {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
+            </button>
+          </form>
+
+          {providers.length > 0 && (
+            <>
+              <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-[.2em] text-muted">
+                <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
+              </div>
+              {providers.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => {
-                    setBusy(p.id);
-                    signIn(p.id, { callbackUrl: callbackUrl() });
-                  }}
-                  disabled={!!busy}
-                  className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm font-medium text-ink transition hover:border-white/25 hover:bg-white/[.07] disabled:opacity-60"
+                  onClick={() => signIn(p.id, { callbackUrl: callbackUrl() })}
+                  className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm font-medium text-ink transition hover:border-white/25 hover:bg-white/[.07]"
                 >
-                  <ProviderIcon id={p.id} />
-                  {busy === p.id ? "Redirecting…" : `Continue with ${p.name}`}
+                  {p.id === "github" && <GitHubIcon />}
+                  Continue with {p.name}
                 </button>
               ))}
-
-              {emailProvider && (
-                <>
-                  {oauth.length > 0 && (
-                    <div className="flex items-center gap-3 py-2 text-xs uppercase tracking-[.2em] text-muted">
-                      <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
-                    </div>
-                  )}
-                  <form onSubmit={sendLink} className="space-y-3">
-                    <label className="block text-sm text-muted" htmlFor="email">
-                      Email
-                    </label>
-                    <input
-                      id="email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      className="w-full rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm outline-none transition placeholder:text-muted/60 focus:border-teal/50"
-                    />
-                    <button disabled={!!busy} className="btn-primary w-full rounded-xl px-4 py-3 text-sm">
-                      {busy === "email" ? "Sending…" : "Email me a sign-in link"}
-                    </button>
-                  </form>
-                </>
-              )}
-
-              {oauth.length === 0 && !emailProvider && (
-                <p className="rounded-xl border border-amber/30 bg-amber/5 p-4 text-sm text-amber">
-                  Sign-in isn&apos;t configured yet. Add Google, GitHub or email credentials to the server.
-                </p>
-              )}
-            </div>
+            </>
           )}
 
           <p className="mt-8 text-xs leading-relaxed text-muted">
-            By continuing you agree to our terms and privacy policy. We only use your name and email to run your account.
+            By continuing you agree to our{" "}
+            <a href="/terms" className="underline-offset-2 hover:text-ink hover:underline">
+              terms
+            </a>{" "}
+            and{" "}
+            <a href="/privacy" className="underline-offset-2 hover:text-ink hover:underline">
+              privacy policy
+            </a>
+            .
           </p>
         </div>
       </div>

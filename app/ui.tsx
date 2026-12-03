@@ -519,7 +519,19 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
         <Logo />
         <AccountMenu />
       </nav>
-      <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 pb-24 sm:px-6`}>{children}</div>
+      <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 pb-16 sm:px-6`}>{children}</div>
+      <footer className="mx-auto mt-auto w-full max-w-5xl px-4 pb-8 text-xs text-muted sm:px-6">
+        <LegalLinks />
+      </footer>
     </main>
+  );
+}
+
+export function LegalLinks() {
+  return (
+    <span className="inline-flex gap-4">
+      <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+      <Link href="/terms" className="hover:text-ink">Terms</Link>
+    </span>
   );
 }

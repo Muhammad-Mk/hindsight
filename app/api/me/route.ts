@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { currentUserId, unauthorized } from "@/lib/auth";
 import { db, users } from "@/lib/db";
+import { DAY, LIMITS, peek } from "@/lib/limits";
 import { activeSubscription } from "@/lib/store";
 
 const ROLES = ["founder", "investor", "accelerator", "other"] as const;
@@ -19,9 +20,11 @@ export async function GET() {
     where: eq(users.id, userId),
     columns: { name: true, email: true, image: true, company: true, role: true, country: true, createdAt: true },
   });
-  const sub = await activeSubscription(userId);
+  const [sub, today] = await Promise.all([activeSubscription(userId), peek(`report:${userId}`, DAY)]);
+  const limit = sub ? LIMITS.reportsPerDayPro : LIMITS.reportsPerDayFree;
   return Response.json({
     user,
+    usage: { reportsToday: Math.min(today.used, limit), limit, resetsAt: today.resetAt },
     plan: sub ? { name: "Pro", status: sub.status, currentPeriodEnd: sub.currentPeriodEnd } : { name: "Free" },
   });
 }

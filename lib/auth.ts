@@ -4,6 +4,7 @@ import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import { accounts, db, sessions, users, verificationTokens } from "./db";
+import { sendWelcome } from "./email";
 
 // A provider is enabled when its credentials are configured (AUTH_GOOGLE_ID/SECRET, AUTH_GITHUB_ID/SECRET,
 // AUTH_RESEND_KEY + AUTH_EMAIL_FROM). Auth.js reads AUTH_SECRET and AUTH_URL itself.
@@ -25,6 +26,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "database", maxAge: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   pages: { signIn: "/signin" },
   trustHost: true, // behind our own Caddy proxy
+  events: {
+    createUser: async ({ user }) => {
+      if (user.email) await sendWelcome(user.email, user.name);
+    },
+  },
   callbacks: {
     session: ({ session, user }) => ({ ...session, user: { ...session.user, id: user.id, isAdmin: isAdminEmail(user.email) } }),
   },

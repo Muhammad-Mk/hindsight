@@ -5,7 +5,7 @@ import { useEffect, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 import type { Clarify, Progress } from "@/lib/report";
 import { useSession } from "next-auth/react";
-import { AccountMenu, Aurora, emptyLive, goSignIn, Graveyard, LiveProgress, Logo, MarketPicker, Reveal, type Live } from "./ui";
+import { AccountMenu, Aurora, emptyLive, goSignIn, Graveyard, LegalLinks, LiveProgress, Logo, MarketPicker, Reveal, startCheckout, type Live } from "./ui";
 
 const EXAMPLES = ["10-minute grocery delivery", "Juice press subscription", "Short-form premium streaming"];
 
@@ -36,6 +36,16 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<Live>(emptyLive);
   const { status } = useSession();
+  const [usage, setUsage] = useState<{ reportsToday: number; limit: number; pro: boolean } | null>(null);
+
+  // Today's quota for signed-in users ("2 of 3 free reports left today").
+  useEffect(() => {
+    if (status !== "authenticated" || busy) return;
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setUsage({ ...j.usage, pro: j.plan.name === "Pro" }))
+      .catch(() => {});
+  }, [status, busy]);
   const [region, setRegion] = useState("Worldwide");
   const [phase, setPhase] = useState<"input" | "clarifying" | "choose">("input");
   const [options, setOptions] = useState<Clarify["options"]>([]);
@@ -81,6 +91,15 @@ export default function Home() {
     try {
       const res = await fetch("/api/report", { method: "POST", body: JSON.stringify({ idea: text, region }) });
       if (res.status === 401) return goSignIn("Please sign in again to continue.");
+      if (res.status === 429 || res.status === 409 || res.status === 503) {
+        const j = await res.json().catch(() => ({}));
+        setBusy(false);
+        const upsell = res.status === 429 && !usage?.pro;
+        return toast.error(res.status === 429 ? "Daily limit reached" : res.status === 409 ? "Already researching" : "At capacity", {
+          description: j.error,
+          ...(upsell ? { action: { label: "Go Pro", onClick: () => startCheckout("pro") } } : {}),
+        });
+      }
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? `Request failed (${res.status})`);
 
       // The server streams one JSON progress event per line.
@@ -180,6 +199,19 @@ export default function Home() {
                     <span className="text-muted">Market</span>
                     <MarketPicker value={region} onChange={setRegion} />
                   </div>
+                  {usage && (
+                    <span className="text-muted">
+                      {Math.max(0, usage.limit - usage.reportsToday)} of {usage.limit} {usage.pro ? "" : "free "}reports left today
+                      {!usage.pro && (
+                        <>
+                          {" · "}
+                          <button type="button" onClick={() => startCheckout("pro")} className="text-ink underline-offset-2 hover:underline">
+                            Go Pro
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </div>
 
                 {phase === "choose" && (
@@ -314,6 +346,9 @@ export default function Home() {
 
       <footer className="mx-auto w-full max-w-6xl px-4 pb-10 pt-6 text-center text-xs text-muted/80 sm:px-6">
         Powered by Keenable, Claude, CREEM and Verda · Built at Arctic Express 2026
+        <div className="mt-3">
+          <LegalLinks />
+        </div>
       </footer>
     </main>
   );

@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
 import { db, orders, reports, subscriptions, users } from "./db";
-import type { Report, Snapshot } from "./report";
+import { costCents } from "./limits";
+import type { Report, Snapshot, Usage } from "./report";
 
 const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
@@ -8,8 +9,12 @@ const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 
 export type ReportRow = typeof reports.$inferSelect;
 
-export async function createReport(userId: string, idea: string, region: string, report: Report, snapshots: Snapshot[]) {
-  const [row] = await db.insert(reports).values({ userId, idea, region, report, snapshots }).returning({ id: reports.id });
+export async function createReport(userId: string, idea: string, region: string, report: Report, snapshots: Snapshot[], usage: Usage) {
+  const cost = costCents(usage.inputTokens, usage.outputTokens, usage.keenableRequests);
+  const [row] = await db
+    .insert(reports)
+    .values({ userId, idea, region, report, snapshots, ...usage, costCents: cost })
+    .returning({ id: reports.id });
   return row.id;
 }
 

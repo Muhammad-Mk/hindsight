@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Report, Snapshot } from "@/lib/report";
-import { AccountMenu, Aurora, Check, Favicon, Logo, Reveal, startCheckout, Tilt } from "../../ui";
+import { AccountMenu, Aurora, Check, Favicon, LegalLinks, Logo, Reveal, startCheckout, Tilt } from "../../ui";
 
 type Claim = Report["dead"][number]["cause_of_death"][number];
 type Data = {
@@ -188,7 +188,18 @@ export default function ReportPage() {
           </div>
         )}
       </nav>
-      <div className="mx-auto w-full max-w-5xl px-4 pb-24 sm:px-6">{body}</div>
+      <div className="mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
+        {body}
+        {data && (
+          <p className="mt-16 border-t border-white/5 pt-6 text-xs leading-relaxed text-muted">
+            AI-generated research based on public web sources. It can contain mistakes; claims marked &ldquo;inferred&rdquo; aren&apos;t directly stated by a
+            source. Check the linked sources before acting on it. Not financial, legal or investment advice.
+          </p>
+        )}
+      </div>
+      <footer className="mx-auto w-full max-w-5xl px-4 pb-8 text-xs text-muted sm:px-6">
+        <LegalLinks />
+      </footer>
     </main>
   );
 
